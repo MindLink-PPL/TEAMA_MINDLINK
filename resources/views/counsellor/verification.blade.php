@@ -5,10 +5,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Verification Status - MindLink</title>
+    <x-theme-init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 
 <body class="min-h-screen bg-gray-100 flex items-center justify-center p-6">
+
+<div class="fixed top-4 right-4 z-40 flex items-center gap-2">
+    <x-text-size-control />
+    <x-tts-control />
+    <x-theme-toggle />
+</div>
 
 <div class="bg-white max-w-lg w-full rounded-xl shadow-md p-8 text-center">
 
