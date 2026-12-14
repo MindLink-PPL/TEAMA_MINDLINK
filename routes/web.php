@@ -66,8 +66,15 @@ Route::delete('/counselling/{counsellingRequest}', [CounsellingController::class
 Route::get('/counsellor/dashboard', [CounsellorController::class, 'index'])->name('counsellor.dashboard');
 Route::patch('/counsellor/requests/{id}/status', [CounsellorController::class, 'updateStatus'])->name('counsellor.updateStatus');
 
-// Admin Consent Records Table (PBI #7)
+// Informed Consent Management - Student (PBI #6) & Admin (PBI #7)
+Route::get('/informed-consent', [InformedConsentController::class, 'show'])->name('consent.show');
+Route::post('/informed-consent', [InformedConsentController::class, 'store'])->name('consent.store');
+Route::post('/counselling/request/consent', [InformedConsentController::class, 'store'])->name('counselling.request.consent.store');
+Route::patch('/informed-consent/withdraw', [InformedConsentController::class, 'withdraw'])->name('consent.withdraw');
+
 Route::get('/admin/consents', [InformedConsentController::class, 'index'])->name('admin.consents.index');
+Route::patch('/admin/consents/{informedConsent}', [InformedConsentController::class, 'update'])->name('admin.consents.update');
+Route::patch('/admin/consents/{informedConsent}/revoke', [InformedConsentController::class, 'revoke'])->name('admin.consents.revoke');
 
 // Role-Based Portal Dashboard (PG-01 Student, PG-05 Counsellor, PG-06 Admin)
 Route::get('/dashboard', [CounsellorPortalController::class, 'dashboard'])
