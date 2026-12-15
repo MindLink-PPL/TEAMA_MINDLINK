@@ -77,4 +77,43 @@
 .empty-state{border-radius:7px;padding:40px 18px}.empty-illustration{width:38px;height:38px;border-radius:10px;margin-bottom:10px;font-size:17px}
 .empty-state h3{font-size:12px;margin-bottom:5px}.empty-state p{font-size:9px}
 .toast{border-radius:6px;padding:9px 13px;font-size:10px}
-@media(max-width:720px){.sidebar{width:100%;padding:10px 16px}.main-area{margin-left:0}.topbar{height:56px;padding:0 17px}.content{padding:25px 17px}.site-footer{padding:0 17px 15px}}
+
+/* Sprint 2: Counselling Records Management */
+.privacy-banner{display:flex;align-items:center;gap:9px;background:#edf7f5;border:1px solid #cce6e0;color:#2e6b63;border-radius:7px;padding:10px 13px;font-size:10px;font-weight:500;margin-bottom:16px}
+.privacy-banner-icon{font-size:13px;flex:none}
+.records-toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.filter-bar{background:var(--surface);border:1px solid rgba(222,230,237,.8);border-radius:7px;padding:13px 15px;margin-bottom:16px;display:grid;grid-template-columns:1.3fr 1fr 1fr 1fr auto;gap:10px;align-items:end;box-shadow:0 2px 8px rgba(31,58,83,.035)}
+.filter-field label{display:block;font-size:8px;font-weight:600;color:#748694;margin-bottom:5px;text-transform:uppercase;letter-spacing:.5px}
+.filter-field select,.filter-field input,.form-field select,.form-field input,.form-field textarea,.referral-textarea{width:100%;border:1px solid #dfe6eb;border-radius:6px;padding:8px 9px;background:var(--surface);color:var(--text);font:10px 'DM Sans',sans-serif}
+.filter-field select:focus-visible,.filter-field input:focus-visible,.form-field select:focus-visible,.form-field input:focus-visible,.form-field textarea:focus-visible,.referral-textarea:focus-visible{outline:3px solid #74c8bc;outline-offset:2px}
+.records-grid{display:grid;gap:10px}
+.record-card{background:var(--surface);border:1px solid rgba(222,230,237,.8);border-radius:7px;padding:15px 17px;box-shadow:0 2px 8px rgba(31,58,83,.035);display:grid;gap:10px}
+.record-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+.record-card-title strong{display:block;font-size:12px;color:#20384d;font-weight:700}
+.record-card-title small{display:block;font-size:9px;color:#8a97a6;margin-top:3px}
+.record-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.tag-draft{background:#fff0df;color:#c3833f}
+.tag-saved{background:#e5f4ef;color:#468e7a}
+.tag-referral{background:#e8edf7;color:#4e6796}
+.record-preview{margin:0;font-size:10px;line-height:1.55;color:#52697a}
+.record-card-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid #f0f3f5;padding-top:10px}
+.record-form-card,.referral-card{background:var(--surface);border:1px solid rgba(222,230,237,.8);border-radius:7px;padding:20px;box-shadow:0 2px 8px rgba(31,58,83,.035)}
+.record-form-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:12px}
+.form-field{margin-bottom:13px}
+.form-field label{display:block;font-size:9px;font-weight:600;color:#52697a;margin-bottom:6px}
+.form-field textarea{min-height:92px;resize:vertical;line-height:1.55}
+.form-field select:disabled{background:#f3f6f8;color:#7f8da0;cursor:not-allowed}
+.form-actions,.referral-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
+.referral-textarea{min-height:240px;resize:vertical;line-height:1.6;font-size:11px;padding:12px}
+.danger-button.confirming{background:#b55d5d;border-color:#b55d5d;color:#fff}
+.theme-dark .privacy-banner{background:#203b39;border-color:#2f5753;color:#a4d2ca}
+.theme-dark .filter-bar,.theme-dark .record-card,.theme-dark .record-form-card,.theme-dark .referral-card{border-color:#34434e}
+.theme-dark .record-card-title strong{color:#e0e9ee}
+.theme-dark .record-card-title small,.theme-dark .filter-field label,.theme-dark .form-field label{color:#a7b5bd}
+.theme-dark .record-preview{color:#c9d6de}
+.theme-dark .record-card-actions{border-color:#34434e}
+.theme-dark .filter-field select,.theme-dark .filter-field input,.theme-dark .form-field select,.theme-dark .form-field input,.theme-dark .form-field textarea,.theme-dark .referral-textarea{border-color:#42515b;background:#1a2833;color:#e4ebef}
+.theme-dark .form-field select:disabled{background:#263744;color:#8fa0ad}
+.theme-dark .tag-referral{background:#2e3952;color:#b8c8ea}
+@media(max-width:900px){.filter-bar{grid-template-columns:1fr 1fr}.record-form-grid{grid-template-columns:1fr}}
+@media(max-width:720px){.sidebar{width:100%;padding:10px 16px}.main-area{margin-left:0}.topbar{height:56px;padding:0 17px}.content{padding:25px 17px}.site-footer{padding:0 17px 15px}.filter-bar{grid-template-columns:1fr}}
