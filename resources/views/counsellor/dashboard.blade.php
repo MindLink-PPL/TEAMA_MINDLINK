@@ -7,7 +7,6 @@
     <title>Counsellor Dashboard - MindLink</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
-    <x-theme-init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="font-sans antialiased h-full bg-[#f4f7fa] text-slate-800">
@@ -33,9 +32,6 @@
                     </div>
                 </div>
                 <div class="flex items-center space-x-3">
-                    <x-text-size-control />
-                    <x-tts-control />
-                    <x-theme-toggle />
                     <div class="bg-[#e6f5f0] text-[#1c9c8c] border border-[#cdece2] px-4 py-1.5 rounded-full text-xs font-semibold shadow-2xs">
                         Total Requests: {{ $requests->count() }}
                     </div>

@@ -10,7 +10,6 @@
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
-        <x-theme-init />
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="h-full bg-[#f4f7fa] text-slate-800 antialiased flex flex-col justify-between">
@@ -28,9 +27,6 @@
                 </div>
 
                 <nav class="flex items-center gap-3">
-                    <x-text-size-control />
-                    <x-tts-control />
-                    <x-theme-toggle />
                     @auth
                         <a href="{{ url('/dashboard') }}" class="px-5 py-2.5 rounded-xl bg-[#0d9488] hover:bg-[#0f766e] text-white font-bold text-xs sm:text-sm transition shadow-2xs">
                             Open Dashboard &rarr;
