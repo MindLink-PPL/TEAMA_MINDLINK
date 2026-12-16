@@ -27,14 +27,32 @@ function ownRequests() { return requests.filter(r => r.studentId === STUDENT.id)
 function statusClass(status) { return `status-${status.toLowerCase()}`; }
 function badge(status) { return `<span class="status-badge ${statusClass(status)}">${esc(status)}</span>`; }
 function priorityBadge(priority) { return `<span class="priority-badge priority-${priority.toLowerCase().replace(/\s+/g, '-')}">${esc(priority)}</span>`; }
-function topicIcon(topic) { return /stress|balance/i.test(topic) ? '☼' : /confidence/i.test(topic) ? '◇' : '♡'; }
-function navItems() { return role === 'Student' ? ['Dashboard', 'Learn', 'Wellbeing', 'Counselling', 'Notifications'] : role === 'Counsellor' ? ['Workspace', 'Requests'] : ['Overview', 'Users', 'Content', 'Schedules', 'Reports']; }
+const roleNavItems = {
+  Student: ['Dashboard', 'Learn', 'Wellbeing', 'Counselling', 'Notifications'],
+  Counsellor: ['Workspace', 'Requests'],
+};
+const roleDisplays = {
+  Counsellor: { name: 'Maya Thompson', account: 'Counsellor account', avatar: 'M' },
+  Admin: { name: 'Admin', account: 'Admin account', avatar: 'A' },
+};
+const roleEyebrows = {
+  Student: 'YOUR WELLBEING, YOUR PACE',
+  Admin: 'ADMINISTRATION OVERVIEW',
+};
+function topicIcon(topic) {
+  if (/stress|balance/i.test(topic)) return '☼';
+  if (/confidence/i.test(topic)) return '◇';
+  return '♡';
+}
+function navItems() {
+  return roleNavItems[role] || ['Overview', 'Users', 'Content', 'Schedules', 'Reports'];
+}
 function renderNav() {
   document.getElementById('main-nav').innerHTML = navItems().map(item => `<button type="button" class="nav-item ${page === item || (item === 'Counselling' && ['Request detail','Request support'].includes(page)) ? 'active' : ''}" data-page="${item}"><span class="nav-icon" aria-hidden="true">${icons[item]}</span><span>${item}</span></button>`).join('');
   document.querySelectorAll('.nav-item').forEach(button => button.addEventListener('click', () => { page = button.dataset.page; selectedId = null; render(); }));
 }
 function updateChrome() {
-  const display = role === 'Counsellor' ? { name: 'Maya Thompson', account: 'Counsellor account', avatar: 'M' } : role === 'Admin' ? { name: 'Admin', account: 'Admin account', avatar: 'A' } : { name: STUDENT.name, account: 'Student account', avatar: 'A' };
+  const display = roleDisplays[role] || { name: STUDENT.name, account: 'Student account', avatar: 'A' };
   document.getElementById('portal-label').textContent = `${role} portal`;
   document.getElementById('page-crumb').textContent = page;
   document.getElementById('profile-name').textContent = display.name;
@@ -42,7 +60,11 @@ function updateChrome() {
   document.getElementById('profile-avatar').textContent = display.avatar;
   renderNav();
 }
-function heading(title, subtitle, date = false) { return `<div class="page-heading"><div><div class="eyebrow">${role === 'Student' ? 'YOUR WELLBEING, YOUR PACE' : role === 'Admin' ? 'ADMINISTRATION OVERVIEW' : 'COUNSELLOR WORKSPACE'}</div><h1>${title}</h1><p>${subtitle}</p></div>${date ? `<div class="date-label">${new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</div>` : ''}</div>`; }
+function heading(title, subtitle, date = false) {
+  const eyebrow = roleEyebrows[role] || 'COUNSELLOR WORKSPACE';
+  const dateHtml = date ? `<div class="date-label">${new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}</div>` : '';
+  return `<div class="page-heading"><div><div class="eyebrow">${eyebrow}</div><h1>${title}</h1><p>${subtitle}</p></div>${dateHtml}</div>`;
+}
 function statCard(label, value, icon) { return `<div class="stat-card"><div class="stat-copy"><span>${label}</span><strong>${value}</strong></div><span class="stat-icon" aria-hidden="true">${icon}</span></div>`; }
 function studentRow(r) { return `<div class="request-row"><span class="topic-icon" aria-hidden="true">${topicIcon(r.topic)}</span><div class="request-main"><strong>${esc(r.topic)}</strong><small>${esc(r.id)} · ${esc(r.counsellor)}</small></div><div class="row-right">${badge(r.status)}<span class="row-date">${shortDate(r.createdAt)}</span></div></div>`; }
 function requestCard(r) { return `<article class="request-card"><span class="topic-icon" aria-hidden="true">${topicIcon(r.topic)}</span><div class="request-main"><strong>${esc(r.topic)}</strong><div class="request-meta"><small>${esc(r.id)} · Submitted ${shortDate(r.createdAt)}</small>${priorityBadge(r.priority)}</div></div><div class="request-card-actions">${badge(r.status)}<button class="open-button" type="button" data-open="${esc(r.id)}">View details&nbsp; →</button></div></article>`; }
@@ -54,7 +76,11 @@ function renderDashboard() {
 function renderCounselling() {
   const own = ownRequests(); const active = own.filter(r => !['Completed', 'Cancelled'].includes(r.status)); const completed = own.filter(r => r.status === 'Completed');
   const filtered = own.filter(r => filter === 'All' || (filter === 'Active' && !['Completed','Cancelled'].includes(r.status)) || (filter === 'Completed' && r.status === 'Completed'));
-  return `${heading('Your counselling requests', 'Track each request and see updates from your counsellor.')}<div class="request-hero"><div><h2>Request private support</h2><p>Choose a time that feels right. You can review everything before sending.</p></div><button type="button" class="primary-button" data-go="Request support">New request&nbsp; +</button></div><div class="stats-grid">${statCard('Active', active.length, '◷')}${statCard('Completed', completed.length, '✓')}${statCard('Total requests', own.length, '▤')}</div><div class="controls-row"><div class="filter-tabs" role="tablist" aria-label="Filter requests">${['All','Active','Completed'].map(f => `<button type="button" role="tab" aria-selected="${filter === f}" class="filter-tab ${filter === f ? 'active' : ''}" data-filter="${f}">${f}</button>`).join('')}</div></div><div class="list-grid">${filtered.length ? filtered.slice().sort((a,b) => b.createdAt.localeCompare(a.createdAt)).map(requestCard).join('') : emptyState(filter === 'All' ? 'No requests yet' : `No ${filter.toLowerCase()} requests`, filter === 'All' ? 'Your requests will show here when you submit them.' : `You don’t have any ${filter.toLowerCase()} requests right now.`)}</div>`;
+  const filterLower = filter.toLowerCase();
+  const emptyTitle = filter === 'All' ? 'No requests yet' : `No ${filterLower} requests`;
+  const emptyMessage = filter === 'All' ? 'Your requests will show here when you submit them.' : `You don’t have any ${filterLower} requests right now.`;
+  const listHtml = filtered.length ? filtered.slice().sort((a,b) => b.createdAt.localeCompare(a.createdAt)).map(requestCard).join('') : emptyState(emptyTitle, emptyMessage);
+  return `${heading('Your counselling requests', 'Track each request and see updates from your counsellor.')}<div class="request-hero"><div><h2>Request private support</h2><p>Choose a time that feels right. You can review everything before sending.</p></div><button type="button" class="primary-button" data-go="Request support">New request&nbsp; +</button></div><div class="stats-grid">${statCard('Active', active.length, '◷')}${statCard('Completed', completed.length, '✓')}${statCard('Total requests', own.length, '▤')}</div><div class="controls-row"><div class="filter-tabs" role="tablist" aria-label="Filter requests">${['All','Active','Completed'].map(f => `<button type="button" role="tab" aria-selected="${filter === f}" class="filter-tab ${filter === f ? 'active' : ''}" data-filter="${f}">${f}</button>`).join('')}</div></div><div class="list-grid">${listHtml}</div>`;
 }
 function renderRequestSupport() {
   return `${heading('Counselling request', 'Complete the few steps below to request private support.')}<div class="stepper"><span class="current">1 <small>Concern</small></span><i></i><span>2 <small>Consent</small></span><i></i><span>3 <small>Schedule</small></span><i></i><span>4 <small>Review</small></span></div><div class="request-form-grid"><section class="detail-card"><h2 class="form-title">Choose an available time</h2><p class="form-subtitle">Your counsellor will confirm the session after reviewing your request.</p><label class="field-label">Counsellor<select><option>Maya · Student wellbeing</option><option>Sam · Student wellbeing</option></select></label><p class="field-label">Wednesday, 21 October 2026</p><div class="slot-grid">${['09:00','10:20','12:30','15:00'].map((slot,index) => `<button type="button" class="slot-button ${index === 1 ? 'selected' : ''}" data-slot="${slot}">${slot}</button>`).join('')}</div><button type="button" class="secondary-button">In person</button><button type="button" class="primary-button form-submit" data-submit-request>Continue</button></section><aside class="detail-card request-summary"><h2 class="form-title">Your request</h2><div class="summary-row"><span>Concern</span><strong>Academic pressure and anxiety</strong></div><div class="summary-row"><span>Consent</span><strong>Accepted</strong></div><div class="summary-row"><span>Scheduled</span><strong>21 October 2026, 10:20</strong></div><div class="summary-note">Private - only visible to your counsellor.</div></aside></div>`;
@@ -83,27 +109,54 @@ function renderCounsellor() {
 }
 function renderQueue() { return renderCounsellor(); }
 function renderPlaceholder() { return `${heading(page, 'This area will be available in a future MindLink update.')}<div class="empty-state"><div class="empty-illustration" aria-hidden="true">✳</div><h3>Coming soon</h3><p>For now, you can check your counselling requests and status updates.</p><button class="primary-button" type="button" data-go="${role === 'Student' ? 'Counselling' : 'Requests'}" style="margin-top:14px">${role === 'Student' ? 'View my requests' : 'Open request queue'}</button></div>`; }
+const timelineSteps = ['Pending', 'Scheduled', 'Ongoing', 'Completed'];
+function renderTimelineStep(step, index, isCancelled, stepIndex) {
+  const label = step === 'Pending' ? 'Submitted' : step;
+  let stepClass = '';
+  if (isCancelled) {
+    stepClass = index === 0 ? 'done cancelled-step' : '';
+  } else if (index < stepIndex) {
+    stepClass = 'done';
+  } else if (index === stepIndex) {
+    stepClass = 'current';
+  }
+  return `<div class="timeline-step ${stepClass}"><div class="timeline-dot"></div>${label}</div>`;
+}
 function renderDetail() {
   const r = requests.find(item => item.id === selectedId && (role === 'Counsellor' || item.studentId === STUDENT.id));
   if (!r) { selectedId = null; page = role === 'Student' ? 'Counselling' : 'Requests'; return ''; }
-  const stepIndex = ['Pending','Scheduled','Ongoing','Completed'].indexOf(r.status);
-  const timeline = r.status === 'Cancelled' ? ['Pending','Scheduled','Ongoing','Completed'].map((s,i) => `<div class="timeline-step ${i === 0 ? 'done' : ''} ${i === 0 ? 'cancelled-step' : ''}"><div class="timeline-dot"></div>${s === 'Pending' ? 'Submitted' : s}</div>`).join('') : ['Pending','Scheduled','Ongoing','Completed'].map((s,i) => `<div class="timeline-step ${i < stepIndex ? 'done' : ''} ${i === stepIndex ? 'current' : ''}"><div class="timeline-dot"></div>${s === 'Pending' ? 'Submitted' : s}</div>`).join('');
+  const stepIndex = timelineSteps.indexOf(r.status);
+  const isCancelled = r.status === 'Cancelled';
+  const timeline = timelineSteps.map((s, i) => renderTimelineStep(s, i, isCancelled, stepIndex)).join('');
   const cancelButton = role === 'Student' && r.status === 'Pending' ? `<button type="button" class="danger-button" data-cancel="${esc(r.id)}">Cancel request</button>` : '';
   return `<button class="back-button" type="button" data-go="${role === 'Student' ? 'Counselling' : 'Requests'}">←&nbsp; Back to ${role === 'Student' ? 'my requests' : 'request queue'}</button>${heading('Request details', `${esc(r.id)} · Submitted ${prettyDate(r.createdAt)}`)}<div class="detail-layout"><section class="detail-card"><div class="detail-status-top"><div><h2 class="detail-topic">${esc(r.topic)}</h2><p class="detail-sub">Counselling request · ${esc(r.id)}</p></div>${badge(r.status)}</div><div class="response-box"><span class="response-icon" aria-hidden="true">✳</span><div><strong>What happens next</strong><p>${responseCopy[r.status]}</p></div></div><div class="section-title"><div><h2>Progress</h2><p>Your request journey so far</p></div></div><div class="timeline" aria-label="Request progress: ${esc(r.status)}">${timeline}</div><h3 class="small-heading">Status history</h3><ul class="history-list">${r.history.slice().reverse().map(h => `<li><span>${badge(h.status)}</span><time class="history-date" datetime="${esc(h.date)}">${prettyDate(h.date)}</time></li>`).join('')}</ul><div class="detail-actions">${cancelButton}</div></section><aside class="detail-side"><section class="detail-card"><div class="side-row"><div class="side-label">Current status</div><div class="side-value">${esc(r.status)}</div></div><div class="side-row"><div class="side-label">Priority</div><div>${priorityBadge(r.priority)}</div></div><div class="side-row"><div class="side-label">Counsellor</div><div class="side-value">${esc(r.counsellor)}</div></div></section><section class="detail-card"><div class="side-label">A gentle reminder</div><div class="side-value" style="font-weight:500;line-height:1.6">Your wellbeing is personal. Take things one step at a time.</div></section></aside></div>`;
 }
+const sharedRenderers = {
+  'Request detail': renderDetail,
+};
+const pageRenderers = {
+  Student: {
+    Dashboard: renderDashboard,
+    Counselling: renderCounselling,
+    'Request support': renderRequestSupport,
+    Learn: renderLearn,
+    Wellbeing: renderWellbeing,
+    Notifications: renderNotifications,
+  },
+  Counsellor: {
+    Requests: renderQueue,
+    Workspace: renderCounsellor,
+  },
+  Admin: {
+    Overview: renderAdmin,
+  },
+};
 function render() {
   updateChrome();
-  if (page === 'Request detail') { content.innerHTML = renderDetail(); if (!selectedId) return render(); }
-  else if (role === 'Student' && page === 'Dashboard') content.innerHTML = renderDashboard();
-  else if (role === 'Student' && page === 'Counselling') content.innerHTML = renderCounselling();
-  else if (role === 'Student' && page === 'Request support') content.innerHTML = renderRequestSupport();
-  else if (role === 'Student' && page === 'Learn') content.innerHTML = renderLearn();
-  else if (role === 'Student' && page === 'Wellbeing') content.innerHTML = renderWellbeing();
-  else if (role === 'Student' && page === 'Notifications') content.innerHTML = renderNotifications();
-  else if (role === 'Counsellor' && page === 'Requests') content.innerHTML = renderQueue();
-  else if (role === 'Counsellor' && page === 'Workspace') content.innerHTML = renderCounsellor();
-  else if (role === 'Admin' && page === 'Overview') content.innerHTML = renderAdmin();
-  else content.innerHTML = renderPlaceholder();
+  const requestedPage = page;
+  const renderer = sharedRenderers[page] || pageRenderers[role]?.[page] || renderPlaceholder;
+  content.innerHTML = renderer();
+  if (page !== requestedPage) return render();
   bindContent();
 }
 function bindContent() {
@@ -131,7 +184,15 @@ function updateStatus(id, next) {
   item.status = next; item.history.push({ status: next, date: new Date().toISOString().slice(0,10) }); saveRequests(); render(); showToast(`Status updated to ${next}.`);
 }
 function showToast(message) { const toast = document.getElementById('toast'); toast.textContent = message; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => toast.classList.remove('show'), 2600); }
-function switchRole() { role = role === 'Student' ? 'Counsellor' : role === 'Counsellor' ? 'Admin' : 'Student'; localStorage.setItem(ROLE_KEY, role); page = role === 'Student' ? 'Dashboard' : role === 'Counsellor' ? 'Workspace' : 'Overview'; selectedId = null; render(); }
+const nextRoleMap = { Student: 'Counsellor', Counsellor: 'Admin' };
+const defaultPageMap = { Student: 'Dashboard', Counsellor: 'Workspace' };
+function switchRole() {
+  role = nextRoleMap[role] || 'Student';
+  localStorage.setItem(ROLE_KEY, role);
+  page = defaultPageMap[role] || 'Overview';
+  selectedId = null;
+  render();
+}
 document.getElementById('role-switch').addEventListener('click', switchRole);
 document.getElementById('mobile-role-switch').addEventListener('click', switchRole);
 document.getElementById('theme-toggle').addEventListener('click', () => { const dark = document.body.classList.toggle('theme-dark'); localStorage.setItem('mindlink.theme.v1', dark ? 'dark' : 'light'); document.getElementById('theme-icon').textContent = dark ? '☀' : '☾'; });
