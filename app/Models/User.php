@@ -260,4 +260,24 @@ class User extends Authenticatable
     {
         return $this->role ? $this->role->permissions : new Collection();
     }
+
+    public function forumPosts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Forum_Post::class, 'user_id');
+    }
+
+    public function forumComments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Forum_Comment::class, 'user_id');
+    }
+
+    public function forumReports(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Forum_Report::class, 'reporter_id');
+    }
+
+    public function forumModerationLogs(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Forum_Moderation_Log::class, 'admin_id');
+    }
 }

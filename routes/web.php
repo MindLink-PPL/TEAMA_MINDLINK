@@ -1,5 +1,8 @@
 <?php
 
+use App\Http\Controllers\ForumController;
+use App\Http\Controllers\ForumCommentController;
+use App\Http\Controllers\Admin\AdminForumModerationController;
 use App\Http\Controllers\Admin\AdminArticleController;
 use App\Http\Controllers\Admin\CounsellorVerificationController;
 use App\Http\Controllers\Admin\RoleManagementController;
@@ -128,6 +131,34 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+}); 
+
+// =========================================================================
+// SPRINT 2 — FR-14: Community Forum (Student-only: PBI-36, PBI-38, Report)
+// =========================================================================
+Route::middleware(['auth', 'role:student'])->prefix('forum')->name('forum.')->group(function () {
+    Route::get('/', [ForumController::class, 'index'])->name('index');
+    Route::get('/create', [ForumController::class, 'create'])->name('create');
+    Route::post('/', [ForumController::class, 'store'])->name('store');
+    Route::post('/reports', [ForumController::class, 'report'])->name('report');
+
+    Route::get('/{post}', [ForumController::class, 'show'])->name('show');
+    Route::get('/{post}/edit', [ForumController::class, 'edit'])->name('edit');
+    Route::put('/{post}', [ForumController::class, 'update'])->name('update');
+    Route::delete('/{post}', [ForumController::class, 'destroy'])->name('destroy');
+
+    Route::post('/{post}/comments', [ForumCommentController::class, 'store'])->name('comments.store');
+    Route::delete('/comments/{comment}', [ForumCommentController::class, 'destroy'])->name('comments.destroy');
+});
+
+// =========================================================================
+// SPRINT 2 — FR-14: Community Forum Moderation (Admin-only: PBI-37)
+// =========================================================================
+Route::middleware(['auth', 'role:admin'])->prefix('admin/forum')->name('admin.forum.')->group(function () {
+    Route::get('/', [AdminForumModerationController::class, 'index'])->name('index');
+    Route::patch('/posts/{post}/moderate', [AdminForumModerationController::class, 'moderatePost'])->name('posts.moderate');
+    Route::patch('/comments/{comment}/moderate', [AdminForumModerationController::class, 'moderateComment'])->name('comments.moderate');
+    Route::patch('/reports/{report}/dismiss', [AdminForumModerationController::class, 'dismissReport'])->name('reports.dismiss');
 });
 
 require __DIR__.'/auth.php';
