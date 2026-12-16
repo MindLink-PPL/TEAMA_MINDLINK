@@ -32,16 +32,7 @@ class AdminQuestionnaireController extends Controller
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'title'                             => 'required|string|max:255',
-            'description'                       => 'required|string',
-            'is_active'                         => 'nullable|boolean',
-            'questions'                         => 'required|array|min:1',
-            'questions.*.question_text'         => 'required|string',
-            'questions.*.options'               => 'required|array|min:2',
-            'questions.*.options.*.option_text' => 'required|string',
-            'questions.*.options.*.points'      => 'required|integer|min:0',
-        ]);
+        $validated = $this->validateQuestionnaire($request);
 
         $quiz = DB::transaction(function () use ($validated, $request) {
             $quiz = Quiz_Catalog::create([
@@ -51,19 +42,7 @@ class AdminQuestionnaireController extends Controller
                 'is_active'   => $request->boolean('is_active'),
             ]);
 
-            foreach (array_values($validated['questions']) as $index => $qData) {
-                $question = $quiz->questions()->create([
-                    'question_text' => $qData['question_text'],
-                    'order'         => $index + 1,
-                ]);
-
-                foreach ($qData['options'] as $optData) {
-                    $question->options()->create([
-                        'option_text' => $optData['option_text'],
-                        'points'      => (int) $optData['points'],
-                    ]);
-                }
-            }
+            $this->createQuestions($quiz, $validated['questions']);
 
             return $quiz;
         });
@@ -95,17 +74,7 @@ class AdminQuestionnaireController extends Controller
     public function update(Request $request, $id)
     {
         $quiz = Quiz_Catalog::with('questions.options')->findOrFail($id);
-
-        $validated = $request->validate([
-            'title'                             => 'required|string|max:255',
-            'description'                       => 'required|string',
-            'is_active'                         => 'nullable|boolean',
-            'questions'                         => 'required|array|min:1',
-            'questions.*.question_text'         => 'required|string',
-            'questions.*.options'               => 'required|array|min:2',
-            'questions.*.options.*.option_text' => 'required|string',
-            'questions.*.options.*.points'      => 'required|integer|min:0',
-        ]);
+        $validated = $this->validateQuestionnaire($request);
 
         DB::transaction(function () use ($quiz, $validated, $request) {
             $quiz->update([
@@ -115,24 +84,8 @@ class AdminQuestionnaireController extends Controller
                 'is_active'   => $request->boolean('is_active'),
             ]);
 
-            foreach ($quiz->questions as $oldQuestion) {
-                $oldQuestion->options()->delete();
-            }
-            $quiz->questions()->delete();
-
-            foreach (array_values($validated['questions']) as $index => $qData) {
-                $question = $quiz->questions()->create([
-                    'question_text' => $qData['question_text'],
-                    'order'         => $index + 1,
-                ]);
-
-                foreach ($qData['options'] as $optData) {
-                    $question->options()->create([
-                        'option_text' => $optData['option_text'],
-                        'points'      => (int) $optData['points'],
-                    ]);
-                }
-            }
+            $this->deleteQuestions($quiz);
+            $this->createQuestions($quiz, $validated['questions']);
         });
 
         return redirect()
@@ -145,16 +98,52 @@ class AdminQuestionnaireController extends Controller
         $quiz = Quiz_Catalog::with('questions.options')->findOrFail($id);
 
         DB::transaction(function () use ($quiz) {
-            foreach ($quiz->questions as $question) {
-                $question->options()->delete();
-            }
-            $quiz->questions()->delete();
+            $this->deleteQuestions($quiz);
             $quiz->delete();
         });
 
         return redirect()
             ->route('admin.quiz.index')
             ->with('success', 'Wellbeing questionnaire deleted successfully.');
+    }
+
+    private function validateQuestionnaire(Request $request): array
+    {
+        return $request->validate([
+            'title'                             => 'required|string|max:255',
+            'description'                       => 'required|string',
+            'is_active'                         => 'nullable|boolean',
+            'questions'                         => 'required|array|min:1',
+            'questions.*.question_text'         => 'required|string',
+            'questions.*.options'               => 'required|array|min:2',
+            'questions.*.options.*.option_text' => 'required|string',
+            'questions.*.options.*.points'      => 'required|integer|min:0',
+        ]);
+    }
+
+    private function createQuestions(Quiz_Catalog $quiz, array $questions): void
+    {
+        foreach (array_values($questions) as $index => $qData) {
+            $question = $quiz->questions()->create([
+                'question_text' => $qData['question_text'],
+                'order'         => $index + 1,
+            ]);
+
+            foreach ($qData['options'] as $optData) {
+                $question->options()->create([
+                    'option_text' => $optData['option_text'],
+                    'points'      => (int) $optData['points'],
+                ]);
+            }
+        }
+    }
+
+    private function deleteQuestions(Quiz_Catalog $quiz): void
+    {
+        foreach ($quiz->questions as $question) {
+            $question->options()->delete();
+        }
+        $quiz->questions()->delete();
     }
 
     /**

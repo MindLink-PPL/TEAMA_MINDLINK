@@ -42,15 +42,14 @@ class AuthController extends Controller
             ->store('counsellor-certificates');
 
         // Create counsellor account
-        $user = new User();
-
-        $user->name = $validated['name'];
-        $user->email = $validated['email'];
-        $user->password = Hash::make($validated['password']);
-        $user->role = 'counsellor';
-        $user->certificate_path = $certificatePath;
-        $user->verification_status = 'pending';
-        $user->save();
+        $user = User::create([
+            'name' => $validated['name'],
+            'email' => $validated['email'],
+            'password' => Hash::make($validated['password']),
+            'role' => 'counsellor',
+            'certificate_path' => $certificatePath,
+            'verification_status' => 'pending',
+        ]);
 
         // Log in the newly registered counsellor
         Auth::login($user);
@@ -70,57 +69,60 @@ class AuthController extends Controller
 
 
     // Process login
-public function login(Request $request)
-{
-    $credentials = $request->validate([
-        'email' => ['required', 'email'],
-        'password' => ['required'],
-        'role' => ['required', 'in:student,counsellor,admin'],
-    ]);
+    public function login(Request $request)
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'email'],
+            'password' => ['required'],
+            'role' => ['required', 'in:student,counsellor,admin'],
+        ]);
 
-    $selectedRole = $credentials['role'];
+        $authenticated = Auth::attempt([
+            'email' => $credentials['email'],
+            'password' => $credentials['password'],
+        ]);
 
-    if (Auth::attempt([
-        'email' => $credentials['email'],
-        'password' => $credentials['password'],
-    ])) {
-
-        $request->session()->regenerate();
-
-        $user = Auth::user();
-
-        // Verify that the selected role matches the account
-        if ($user->role !== $selectedRole) {
-            Auth::logout();
-
-            $request->session()->invalidate();
-            $request->session()->regenerateToken();
-
+        if (! $authenticated) {
             return back()->withErrors([
-                'email' => 'Your account does not belong to the selected role.',
+                'email' => 'Email or password is incorrect.',
             ])->onlyInput('email', 'role');
         }
 
-        if ($user->role === 'admin') {
-    return redirect()->route('admin.dashboard');
-}
+        $request->session()->regenerate();
+        $user = Auth::user();
 
-if ($user->role === 'counsellor') {
+        if ($user->role !== $credentials['role']) {
+            return $this->rejectMismatchedRole($request);
+        }
 
-    if ($user->verification_status !== 'verified') {
-        return redirect()->route('counsellor.verification');
+        return $this->redirectAfterLogin($user);
     }
 
-    return redirect()->route('counsellor.dashboard');
-}
+    private function rejectMismatchedRole(Request $request)
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return back()->withErrors([
+            'email' => 'Your account does not belong to the selected role.',
+        ])->onlyInput('email', 'role');
+    }
+
+    private function redirectAfterLogin(User $user)
+    {
+        if ($user->role === 'admin') {
+            return redirect()->route('admin.dashboard');
+        }
+
+        if ($user->role === 'counsellor') {
+            return $user->verification_status !== 'verified'
+                ? redirect()->route('counsellor.verification')
+                : redirect()->route('counsellor.dashboard');
+        }
 
         return redirect()->route('student.appointments');
     }
-
-    return back()->withErrors([
-        'email' => 'Email or password is incorrect.',
-    ])->onlyInput('email', 'role');
-}
 
     // Show registration page
     public function showRegister()

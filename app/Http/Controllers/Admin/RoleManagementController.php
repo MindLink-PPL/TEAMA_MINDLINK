@@ -16,41 +16,19 @@ class RoleManagementController extends Controller
      */
     public function index(Request $request): View
     {
-        $query = User::with('role.permissions');
-
-        // Search by name or email
-        if ($request->filled('search')) {
-            $search = $request->input('search');
-            $query->where(function ($q) use ($search) {
-                $q->where('name', 'like', "%{$search}%")
-                  ->orWhere('email', 'like', "%{$search}%");
-            });
-        }
-
-        // Filter by role
-        if ($request->filled('role')) {
-            $query->whereHas('role', function ($q) use ($request) {
-                $q->where('slug', $request->input('role'));
-            });
-        }
-
-        $users = $query->latest()->paginate(10)->withQueryString();
+        $query = $this->buildFilteredUsersQuery($request);
+        $paginated = $query->latest()->paginate(10);
+        $users = $paginated->withQueryString();
         $roles = Role::with('permissions')->get();
 
-        // Statistics
-        $totalUsers = User::count();
-        $adminCount = User::whereHas('role', fn($q) => $q->where('slug', 'admin'))->count();
-        $managerCount = User::whereHas('role', fn($q) => $q->whereIn('slug', ['counsellor', 'manager']))->count();
-        $standardUserCount = User::whereHas('role', fn($q) => $q->whereIn('slug', ['student', 'user']))->count();
-
-        return view('admin.users.index', compact(
-            'users',
-            'roles',
-            'totalUsers',
-            'adminCount',
-            'managerCount',
-            'standardUserCount'
-        ));
+        return view('admin.users.index', [
+            'users' => $users,
+            'roles' => $roles,
+            'totalUsers' => User::count(),
+            'adminCount' => $this->countByRoleSlugs(['admin']),
+            'managerCount' => $this->countByRoleSlugs(['counsellor', 'manager']),
+            'standardUserCount' => $this->countByRoleSlugs(['student', 'user']),
+        ]);
     }
 
     /**
@@ -64,24 +42,51 @@ class RoleManagementController extends Controller
 
         $newRole = Role::findOrFail($validated['role_id']);
 
-        // Safeguard: Prevent admin from demoting themselves
-        if ($user->id === auth()->id() && $user->role_id != $newRole->id) {
-            return back()->with('error', 'Security protection: You cannot alter your own Administrator role to prevent lockout.');
-        }
-
-        // Safeguard: Ensure at least one administrator exists in the system
-        if ($user->isAdmin() && $newRole->slug !== 'admin') {
-            $adminCount = User::whereHas('role', fn($q) => $q->where('slug', 'admin'))->count();
-            if ($adminCount <= 1) {
-                return back()->with('error', 'Action denied: The system must always have at least one active Administrator.');
-            }
+        if ($error = $this->validateRoleChangeSafeguards($user, $newRole)) {
+            return back()->with('error', $error);
         }
 
         $previousRoleName = $user->role ? $user->role->name : 'None';
-        $user->role_id = $newRole->id;
-        $user->save();
+        $user->update(['role_id' => $newRole->id]);
 
         return back()->with('success', "Updated role for {$user->name} from {$previousRoleName} to {$newRole->name}. Permissions have been updated.");
+    }
+
+    private function buildFilteredUsersQuery(Request $request)
+    {
+        $query = User::with('role.permissions');
+
+        if ($request->filled('search')) {
+            $search = $request->input('search');
+            $query->where(function ($builder) use ($search) {
+                $builder->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('role')) {
+            $query->whereHas('role', fn ($builder) => $builder->where('slug', $request->input('role')));
+        }
+
+        return $query;
+    }
+
+    private function countByRoleSlugs(array $slugs): int
+    {
+        return User::whereHas('role', fn ($builder) => $builder->whereIn('slug', $slugs))->count();
+    }
+
+    private function validateRoleChangeSafeguards(User $user, Role $newRole): ?string
+    {
+        if ($user->id === auth()->id() && $user->role_id != $newRole->id) {
+            return 'Security protection: You cannot alter your own Administrator role to prevent lockout.';
+        }
+
+        if ($user->isAdmin() && $newRole->slug !== 'admin' && $this->countByRoleSlugs(['admin']) <= 1) {
+            return 'Action denied: The system must always have at least one active Administrator.';
+        }
+
+        return null;
     }
 }
 

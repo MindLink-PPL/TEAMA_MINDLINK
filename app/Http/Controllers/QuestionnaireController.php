@@ -39,42 +39,12 @@ class QuestionnaireController extends Controller
     public function store(Request $request, $id)
     {
         $quiz = Quiz_Catalog::with('questions.options')->findOrFail($id);
+        $answers = $this->validateAnswers($request, $quiz);
 
-        $rules = [];
-        foreach ($quiz->questions as $question) {
-            $rules["answers.{$question->id}"] = 'required|exists:quiz_options,id';
-        }
-
-        $validated = $request->validate($rules, [
-            'answers.*.required' => 'Please answer all questions before submitting.',
-        ]);
-
-        $selectedOptionIds = array_values($validated['answers']);
-        $selectedOptions = Quiz_Options::whereIn('id', $selectedOptionIds)->get()->keyBy('id');
+        $selectedOptions = Quiz_Options::whereIn('id', array_values($answers))->get()->keyBy('id');
         $totalScore = $selectedOptions->sum('points');
-
-        $maxScore = 0;
-        $answeredBreakdown = [];
-
-        foreach ($quiz->questions as $index => $question) {
-            $maxScore += $question->options->max('points') ?? 3;
-            $chosenOptionId = $validated['answers'][$question->id] ?? null;
-            $chosenOption = $selectedOptions->get($chosenOptionId);
-
-            if ($chosenOption) {
-                $answeredBreakdown[] = ($index + 1) . ". {$question->question_text} -> Answered: \"{$chosenOption->option_text}\" ({$chosenOption->points} pts)";
-            }
-        }
-
-        $percentage = $maxScore > 0 ? ($totalScore / $maxScore) * 100 : 0;
-
-        if ($percentage <= 33) {
-            $distressLevel = 'Low';
-        } elseif ($percentage <= 66) {
-            $distressLevel = 'Moderate';
-        } else {
-            $distressLevel = 'High';
-        }
+        [$maxScore, $answeredBreakdown] = $this->summarizeResponses($quiz, $answers, $selectedOptions);
+        $distressLevel = $this->classifyDistressLevel($totalScore, $maxScore);
 
         $aiSummary = $this->geminiService->generateSummary(
             $quiz->title,
@@ -99,38 +69,90 @@ class QuestionnaireController extends Controller
     public function result($id)
     {
         $userId = Auth::id() ?? 1;
-
         $result = Quiz_Student_Result::with('quiz.questions.options')->findOrFail($id);
 
         if ($result->user_id !== $userId) {
             abort(403, 'Unauthorized access to this wellbeing result.');
         }
 
-        // Use the snapshotted max_score if present; otherwise compute once and lock it in
-        if (!is_null($result->max_score) && $result->max_score > 0) {
-            $maxScore = $result->max_score;
-        } else {
-            $maxScore = 0;
-            foreach ($result->quiz->questions as $question) {
-                $maxScore += $question->options->max('points') ?? 3;
-            }
-            $result->max_score = $maxScore;
-            $result->save();
-        }
-
-        if (empty($result->ai_summary)) {
-            $generated = $this->geminiService->generateSummary(
-                $result->quiz->title,
-                $result->total_score,
-                $maxScore,
-                $result->distress_level
-            );
-
-            $result->ai_summary = $generated;
-            $result->save();
-        }
+        $maxScore = $this->resolveMaxScore($result);
+        $this->ensureAiSummary($result, $maxScore);
 
         return view('quiz.result', compact('result', 'maxScore'));
+    }
+
+    private function validateAnswers(Request $request, Quiz_Catalog $quiz): array
+    {
+        $rules = [];
+        foreach ($quiz->questions as $question) {
+            $rules["answers.{$question->id}"] = 'required|exists:quiz_options,id';
+        }
+
+        $validated = $request->validate($rules, [
+            'answers.*.required' => 'Please answer all questions before submitting.',
+        ]);
+
+        return $validated['answers'];
+    }
+
+    private function summarizeResponses(Quiz_Catalog $quiz, array $answers, $selectedOptions): array
+    {
+        $maxScore = 0;
+        $breakdown = [];
+
+        foreach ($quiz->questions as $index => $question) {
+            $maxScore += $question->options->max('points') ?? 3;
+            $chosenOption = $selectedOptions->get($answers[$question->id] ?? null);
+
+            if ($chosenOption) {
+                $breakdown[] = ($index + 1) . ". {$question->question_text} -> Answered: \"{$chosenOption->option_text}\" ({$chosenOption->points} pts)";
+            }
+        }
+
+        return [$maxScore, $breakdown];
+    }
+
+    private function classifyDistressLevel(int $totalScore, int $maxScore): string
+    {
+        $percentage = $maxScore > 0 ? ($totalScore / $maxScore) * 100 : 0;
+
+        if ($percentage <= 33) {
+            return 'Low';
+        }
+
+        return $percentage <= 66 ? 'Moderate' : 'High';
+    }
+
+    private function resolveMaxScore(Quiz_Student_Result $result): int
+    {
+        if (! is_null($result->max_score) && $result->max_score > 0) {
+            return (int) $result->max_score;
+        }
+
+        $maxScore = 0;
+        foreach ($result->quiz->questions as $question) {
+            $maxScore += $question->options->max('points') ?? 3;
+        }
+
+        $result->max_score = $maxScore;
+        $result->save();
+
+        return $maxScore;
+    }
+
+    private function ensureAiSummary(Quiz_Student_Result $result, int $maxScore): void
+    {
+        if (! empty($result->ai_summary)) {
+            return;
+        }
+
+        $result->ai_summary = $this->geminiService->generateSummary(
+            $result->quiz->title,
+            $result->total_score,
+            $maxScore,
+            $result->distress_level
+        );
+        $result->save();
     }
 
     public function history()
