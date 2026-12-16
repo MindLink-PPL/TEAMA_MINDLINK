@@ -82,6 +82,10 @@ class CounsellorPortalController extends Controller
                 'note_status' => $req->note_status ?: 'none',
                 'support_action' => $req->support_action ?: 'Individual Counselling & Coping Support',
                 'notified' => $req->student_notified_at !== null,
+                'severity_level' => $req->severity_level ?: 'normal',
+                'severity_label' => $req->severity_label,
+                'is_urgent_flagged' => $req->is_urgent_flagged,
+                'flag_reason' => $req->flag_reason,
             ];
         })->unique('code')->values();
 
@@ -93,12 +97,14 @@ class CounsellorPortalController extends Controller
                 ->get()
             : collect();
 
+        $urgentCount = $requests->filter(fn (CounsellingRequest $r) => $r->is_urgent_flagged)->count();
+
         return [
             'counsellorQueue' => $queueItems,
             'activeCounsellorRequest' => $activeRequest,
             'requests' => CounsellingRequest::orderBy('created_at', 'desc')->get(),
             'availabilities' => $availabilities,
-            'highPriorityCount' => max(2, $requests->where('priority', 'High priority')->count()),
+            'highPriorityCount' => max(2, $urgentCount),
             'pendingRequestsCount' => max(7, $requests->count()),
             'todaysSessionsCount' => max(4, $requests->whereIn('priority', ['Scheduled', 'High priority'])->count()),
             'followUpsDueCount' => max(3, $requests->where('follow_up_due', true)->count()),
@@ -132,7 +138,13 @@ class CounsellorPortalController extends Controller
 
         $query = CounsellingRequest::with(['user'])->latest();
 
-        if ($selectedPriority !== 'All') {
+        if ($selectedPriority === 'Urgent Flagged') {
+            $query->where(function ($q) {
+                $q->where('urgency_flag', true)
+                    ->orWhereIn('severity_level', ['critical', 'high'])
+                    ->orWhere('priority', 'High priority');
+            });
+        } elseif ($selectedPriority !== 'All') {
             $query->where('priority', $selectedPriority);
         }
 
@@ -148,8 +160,26 @@ class CounsellorPortalController extends Controller
             });
         }
 
-        $requests = $query->get();
-        $priorities = ['All', 'High priority', 'Scheduled', 'New', 'Follow-up', 'Completed'];
+        $requests = $query->get()
+            ->sortBy(function (CounsellingRequest $req) {
+                $isPending = ! in_array($req->status, ['Approved', 'Declined', 'Completed', 'Completed & Notified'], true);
+                $urgentPendingRank = ($isPending && $req->is_urgent_flagged) ? 0 : 1;
+
+                return sprintf(
+                    '%d-%d-%010d',
+                    $urgentPendingRank,
+                    $req->severityRank(),
+                    10000000000 - ($req->created_at?->timestamp ?? 0)
+                );
+            })
+            ->values();
+
+        $urgentPendingCount = $requests->filter(function (CounsellingRequest $req) {
+            return $req->is_urgent_flagged
+                && ! in_array($req->status, ['Approved', 'Declined', 'Completed', 'Completed & Notified'], true);
+        })->count();
+
+        $priorities = ['All', 'Urgent Flagged', 'High priority', 'Scheduled', 'New', 'Follow-up', 'Completed'];
         $supportActions = [
             'Individual Counselling & Coping Support',
             'Priority Clinical Intake & Anxiety Support',
@@ -165,6 +195,7 @@ class CounsellorPortalController extends Controller
             'selectedPriority' => $selectedPriority,
             'search' => $search,
             'supportActions' => $supportActions,
+            'urgentPendingCount' => $urgentPendingCount,
         ]);
     }
 

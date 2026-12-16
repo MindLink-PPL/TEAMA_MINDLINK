@@ -207,6 +207,10 @@
                         'note_status' => 'draft',
                         'support_action' => 'Priority Clinical Intake & Anxiety Support',
                         'notified' => false,
+                        'severity_level' => 'high',
+                        'severity_label' => 'High Urgency • Priority Flag',
+                        'is_urgent_flagged' => true,
+                        'flag_reason' => 'High urgency flag: persistent anxious thoughts affecting sleep and attendance.',
                     ],
                     [
                         'id' => null,
@@ -377,6 +381,11 @@
                                         <div class="flex items-center gap-2">
                                             <span class="font-bold text-sm text-[#0f2a4a]">{{ $item['code'] }}</span>
                                             <span class="text-[11px] font-medium text-slate-400">&bull; {{ $item['student_name'] }}</span>
+                                            @if (!empty($item['is_urgent_flagged']))
+                                                <span class="px-2 py-0.5 text-[10px] font-bold rounded-full bg-rose-100 text-rose-800 border border-rose-200">
+                                                    &#9873; Urgent Flag
+                                                </span>
+                                            @endif
                                         </div>
                                         <div class="text-xs text-slate-500 mt-0.5">{{ $item['submitted_label'] }}</div>
                                     </div>
@@ -427,6 +436,12 @@
                             <div class="text-[11px] text-slate-500 pt-1 border-t border-slate-200/70" x-text="selectedItem.student_notes">
                                 Experiencing difficulty concentrating ahead of mid-semester deadlines.
                             </div>
+                            <template x-if="selectedItem.is_urgent_flagged">
+                                <div class="mt-2 p-2.5 rounded-lg bg-rose-50 border border-rose-200 text-[11px] text-rose-800 font-medium">
+                                    <strong>&#9873; Immediate Support Flag:</strong>
+                                    <span x-text="selectedItem.flag_reason || 'Flagged for priority counsellor attention.'"></span>
+                                </div>
+                            </template>
                         </div>
 
                         <!-- Appropriate Support Action -->
