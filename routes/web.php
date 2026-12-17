@@ -115,6 +115,9 @@ Route::middleware(['auth', 'role:counsellor', 'counsellor.verified'])->prefix('c
     Route::get('/follow-ups/{followUp}/edit', [CounsellorFollowUpController::class, 'edit'])->name('follow-ups.edit');
     Route::put('/follow-ups/{followUp}', [CounsellorFollowUpController::class, 'update'])->name('follow-ups.update');
     Route::delete('/follow-ups/{followUp}', [CounsellorFollowUpController::class, 'destroy'])->name('follow-ups.destroy');
+    // Counsellor Feedback & Recommendations (FR-11 / PBI #29)
+    Route::get('/follow-ups/{followUp}/feedback', [CounsellorFollowUpController::class, 'editFeedback'])->name('follow-ups.feedback.edit');
+    Route::put('/follow-ups/{followUp}/feedback', [CounsellorFollowUpController::class, 'updateFeedback'])->name('follow-ups.feedback.update');
     Route::post('/availability', [AppointmentController::class, 'storeAvailability'])->name('availability.store');
     Route::delete('/availability/{availability}', [AppointmentController::class, 'destroyAvailability'])->name('availability.destroy');
 });

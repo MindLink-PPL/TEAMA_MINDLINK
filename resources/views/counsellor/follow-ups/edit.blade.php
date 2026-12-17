@@ -103,7 +103,13 @@
             </div>
 
             <div class="rounded-xl bg-slate-50 border border-slate-200 p-4 text-xs text-slate-500">
-                Updating wellbeing monitoring here will not overwrite any feedback or recommendations already shared with the student.
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                    <span>Updating wellbeing monitoring here will not overwrite any feedback or recommendations already shared with the student.</span>
+                    <a href="{{ route('counsellor.follow-ups.feedback.edit', $followUp) }}"
+                       class="text-xs font-bold text-teal-700 hover:underline shrink-0">
+                        Manage Feedback &amp; Recommendations &rarr;
+                    </a>
+                </div>
             </div>
 
             <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">

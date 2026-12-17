@@ -26,6 +26,7 @@ class CounsellorFollowUpController extends Controller
 
         $stats = [
             'total' => CounsellingFollowUp::count(),
+            'shared' => CounsellingFollowUp::where('is_shared', true)->count(),
             'needs_attention' => CounsellingFollowUp::whereIn('wellbeing_status', [
                 CounsellingFollowUp::WELLBEING_NEEDS_SUPPORT,
                 CounsellingFollowUp::WELLBEING_URGENT,
@@ -47,6 +48,7 @@ class CounsellorFollowUpController extends Controller
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
                 $q->where('follow_up_outcome', 'like', "%{$search}%")
+                    ->orWhere('feedback_message', 'like', "%{$search}%")
                     ->orWhereHas('student', function ($sq) use ($search) {
                         $sq->where('name', 'like', "%{$search}%")
                             ->orWhere('email', 'like', "%{$search}%");
@@ -176,5 +178,102 @@ class CounsellorFollowUpController extends Controller
         return redirect()
             ->route('counsellor.follow-ups.index')
             ->with('success', 'Follow-up record removed.');
+    }
+
+    /**
+     * PBI #29: Show feedback & recommendations form for a follow-up record.
+     */
+    public function editFeedback(CounsellingFollowUp $followUp): View
+    {
+        $followUp->load(['student', 'counsellor', 'counsellingRequest']);
+
+        return view('counsellor.follow-ups.feedback', compact('followUp'));
+    }
+
+    /**
+     * PBI #29: Save draft, share feedback/recommendations to student, or revert to private draft.
+     */
+    public function updateFeedback(Request $request, CounsellingFollowUp $followUp): RedirectResponse
+    {
+        $actionType = (string) $request->input('action_type', 'draft');
+        $isSharing = $actionType === 'share';
+
+        $validated = $request->validate([
+            'action_type' => ['required', 'string', 'in:draft,share,unshare'],
+            'feedback_message' => [$isSharing ? 'required' : 'nullable', 'string', 'max:3000'],
+            'recommendations' => [$isSharing ? 'required' : 'nullable', 'string', 'max:3000'],
+            'next_follow_up_at' => ['nullable', 'date'],
+            'request_rereview' => ['nullable', 'boolean'],
+        ]);
+
+        if (! empty($validated['next_follow_up_at']) && $followUp->follow_up_date) {
+            if ($validated['next_follow_up_at'] < $followUp->follow_up_date->format('Y-m-d')) {
+                return back()
+                    ->withInput()
+                    ->withErrors([
+                        'next_follow_up_at' => 'Suggested check-in date cannot be earlier than the follow-up date (' . $followUp->follow_up_date->format('d M Y') . ').',
+                    ]);
+            }
+        }
+
+        $wasShared = (bool) $followUp->is_shared;
+        $counsellingRequest = $followUp->counsellingRequest;
+
+        if ($validated['action_type'] === 'unshare') {
+            $followUp->update([
+                'counsellor_id' => $request->user()->id,
+                'feedback_message' => $validated['feedback_message'] ?? $followUp->feedback_message,
+                'recommendations' => $validated['recommendations'] ?? $followUp->recommendations,
+                'next_follow_up_at' => $validated['next_follow_up_at'] ?? null,
+                'is_shared' => false,
+                'shared_at' => null,
+                'student_reviewed_at' => null,
+            ]);
+
+            return redirect()
+                ->route('counsellor.follow-ups.index')
+                ->with('success', 'Feedback reverted to private draft. It is no longer visible to the student.');
+        }
+
+        if ($validated['action_type'] === 'share') {
+            $shouldResetReview = ! $wasShared || $request->boolean('request_rereview');
+
+            $followUp->update([
+                'counsellor_id' => $request->user()->id,
+                'feedback_message' => $validated['feedback_message'],
+                'recommendations' => $validated['recommendations'],
+                'next_follow_up_at' => $validated['next_follow_up_at'] ?? null,
+                'is_shared' => true,
+                'shared_at' => now(),
+                'student_reviewed_at' => $shouldResetReview ? null : $followUp->student_reviewed_at,
+            ]);
+
+            if ($counsellingRequest) {
+                $counsellingRequest->student_notified_at = now();
+                if (! empty($validated['next_follow_up_at'])) {
+                    $counsellingRequest->follow_up_due = true;
+                }
+                $counsellingRequest->save();
+            }
+
+            $message = $wasShared
+                ? 'Shared feedback and recommendations updated for the student.'
+                : 'Feedback and recommendations shared! The student can now review them in their Feedback page.';
+
+            return redirect()
+                ->route('counsellor.follow-ups.index')
+                ->with('success', $message);
+        }
+
+        // action_type === 'draft'
+        $followUp->update([
+            'counsellor_id' => $request->user()->id,
+            'feedback_message' => $validated['feedback_message'] ?? null,
+            'recommendations' => $validated['recommendations'] ?? null,
+            'next_follow_up_at' => $validated['next_follow_up_at'] ?? null,
+            'is_shared' => false,
+        ]);
+
+        return back()->with('success', 'Feedback draft saved privately. Click "Save & Share with Student" when ready.');
     }
 }

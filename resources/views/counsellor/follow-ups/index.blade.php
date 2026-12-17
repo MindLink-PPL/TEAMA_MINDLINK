@@ -8,7 +8,7 @@
     <div class="space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <p class="text-sm text-slate-500">
-                Monitor student wellbeing after counselling sessions and document confidential follow-up outcomes.
+                Monitor student wellbeing after counselling sessions, document confidential outcomes, and share post-session feedback.
             </p>
             <a href="{{ route('counsellor.follow-ups.create') }}"
                class="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold transition shadow-sm shrink-0">
@@ -21,6 +21,7 @@
             <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Follow-Ups</p>
                 <p class="mt-2 text-2xl font-bold text-[#0f2a4a]">{{ $stats['total'] }}</p>
+                <p class="mt-1 text-[11px] font-medium text-teal-700">{{ $stats['shared'] }} shared to students</p>
             </div>
             <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs">
                 <p class="text-xs font-semibold uppercase tracking-wider text-slate-400">Needs Attention</p>
@@ -138,28 +139,38 @@
                                                 Shared &bull; Pending
                                             </span>
                                         @endif
+                                    @elseif($item->feedback_message || $item->recommendations)
+                                        <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-700">
+                                            Draft Saved
+                                        </span>
                                     @else
                                         <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-500">
-                                            Internal Draft
+                                            Not Shared
                                         </span>
                                     @endif
                                 </td>
-                                <td class="py-4 pl-4 text-right whitespace-nowrap space-x-2">
-                                    <a href="{{ route('counsellor.follow-ups.edit', $item) }}"
-                                       class="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition">
-                                        Edit
-                                    </a>
-                                    <form action="{{ route('counsellor.follow-ups.destroy', $item) }}"
-                                          method="POST"
-                                          class="inline"
-                                          onsubmit="return confirm('Delete this follow-up record?');">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit"
-                                                class="inline-flex items-center px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition cursor-pointer">
-                                            Delete
-                                        </button>
-                                    </form>
+                                <td class="py-4 pl-4 text-right whitespace-nowrap">
+                                    <div class="inline-flex items-center justify-end gap-1.5">
+                                        <a href="{{ route('counsellor.follow-ups.feedback.edit', $item) }}"
+                                           class="inline-flex items-center px-3 py-1.5 rounded-lg border font-semibold transition {{ $item->is_shared ? 'border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-700' : 'border-teal-600 bg-teal-600 hover:bg-teal-700 text-white' }}">
+                                            {{ $item->is_shared ? 'Edit Feedback' : 'Share Feedback' }}
+                                        </a>
+                                        <a href="{{ route('counsellor.follow-ups.edit', $item) }}"
+                                           class="inline-flex items-center px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold transition">
+                                            Edit
+                                        </a>
+                                        <form action="{{ route('counsellor.follow-ups.destroy', $item) }}"
+                                              method="POST"
+                                              class="inline"
+                                              onsubmit="return confirm('Delete this follow-up record?');">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit"
+                                                    class="inline-flex items-center px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold transition cursor-pointer">
+                                                Delete
+                                            </button>
+                                        </form>
+                                    </div>
                                 </td>
                             </tr>
                         @empty
