@@ -197,6 +197,16 @@
                         </div>
                         <span>Counselling</span>
                     </a>
+
+                    <a
+                        href="{{ route('student.feedback.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('student.feedback.*') ? 'bg-[#214b6e] text-white shadow-sm' : 'text-slate-200 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-[#1c9c8c] text-white">
+                            F
+                        </div>
+                        <span>Feedback</span>
+                    </a>
                 @endif
             </nav>
         </div>

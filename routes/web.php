@@ -13,6 +13,7 @@ use App\Http\Controllers\CounsellorController;
 use App\Http\Controllers\InformedConsentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QuestionnaireController;
+use App\Http\Controllers\StudentFeedbackController;
 use Illuminate\Support\Facades\Route;
 
 // Landing Page
@@ -116,6 +117,10 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::get('/literacy', [ArticleController::class, 'index'])->name('literacy');
     Route::get('/wellbeing', [QuestionnaireController::class, 'index'])->name('wellbeing');
     Route::get('/counselling', [CounsellingController::class, 'create'])->name('counselling');
+    // Student Post-Counselling Feedback & Guidance (FR-11 / PBI #27)
+    Route::get('/feedback', [StudentFeedbackController::class, 'index'])->name('feedback.index');
+    Route::get('/feedback/{followUp}', [StudentFeedbackController::class, 'show'])->name('feedback.show');
+    Route::patch('/feedback/{followUp}/review', [StudentFeedbackController::class, 'markReviewed'])->name('feedback.review');
 });
 
 // Student Appointment Scheduling APIs
