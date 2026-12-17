@@ -9,6 +9,7 @@ use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CounsellingController;
 use App\Http\Controllers\Counsellor\CounsellorPortalController;
+use App\Http\Controllers\Counsellor\CounsellorFollowUpController;
 use App\Http\Controllers\CounsellorController;
 use App\Http\Controllers\InformedConsentController;
 use App\Http\Controllers\ProfileController;
@@ -107,6 +108,13 @@ Route::middleware(['auth', 'role:counsellor', 'counsellor.verified'])->prefix('c
     Route::post('/notes', [CounsellorPortalController::class, 'storeSessionNote'])->name('notes.store');
     Route::get('/schedule', [CounsellorPortalController::class, 'schedule'])->name('schedule');
     Route::get('/records', [CounsellorPortalController::class, 'records'])->name('records');
+    // Counsellor Follow-Up & Wellbeing Monitoring (FR-11 / PBI #28)
+    Route::get('/follow-ups', [CounsellorFollowUpController::class, 'index'])->name('follow-ups.index');
+    Route::get('/follow-ups/create', [CounsellorFollowUpController::class, 'create'])->name('follow-ups.create');
+    Route::post('/follow-ups', [CounsellorFollowUpController::class, 'store'])->name('follow-ups.store');
+    Route::get('/follow-ups/{followUp}/edit', [CounsellorFollowUpController::class, 'edit'])->name('follow-ups.edit');
+    Route::put('/follow-ups/{followUp}', [CounsellorFollowUpController::class, 'update'])->name('follow-ups.update');
+    Route::delete('/follow-ups/{followUp}', [CounsellorFollowUpController::class, 'destroy'])->name('follow-ups.destroy');
     Route::post('/availability', [AppointmentController::class, 'storeAvailability'])->name('availability.store');
     Route::delete('/availability/{availability}', [AppointmentController::class, 'destroyAvailability'])->name('availability.destroy');
 });
