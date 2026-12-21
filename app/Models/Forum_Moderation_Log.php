@@ -9,6 +9,7 @@ class Forum_Moderation_Log extends Model
 {
     protected $table = 'forum_moderation_logs';
 
+    public const ACTION_FLAGGED = 'flagged';
     public const ACTION_HIDDEN = 'hidden';
     public const ACTION_RESTORED = 'restored';
     public const ACTION_REMOVED = 'removed';

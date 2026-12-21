@@ -41,4 +41,24 @@ class Forum_Report extends Model
     {
         return $query->where('status', self::STATUS_PENDING);
     }
+
+    public function getContentTypeLabelAttribute(): string
+    {
+        return $this->comment_id ? 'Comment' : 'Forum';
+    }
+
+    public function getTargetAuthorAttribute(): ?User
+    {
+        return $this->comment?->user ?? $this->post?->user;
+    }
+
+    public function getTargetIsAnonymousAttribute(): bool
+    {
+        return (bool) ($this->comment?->is_anonymous ?? $this->post?->is_anonymous ?? false);
+    }
+
+    public function getTargetStatusLabelAttribute(): string
+    {
+        return $this->comment?->status_label ?? $this->post?->status_label ?? 'Unknown';
+    }
 }

@@ -17,9 +17,9 @@ class ForumCommentController extends Controller
     public function store(Request $request, Forum_Post $post): RedirectResponse
     {
         abort_if(
-            ! in_array($post->status, [Forum_Post::STATUS_PUBLISHED, Forum_Post::STATUS_FLAGGED], true),
+            ! $post->isPubliclyVisible(),
             403,
-            'You cannot reply to a moderated discussion.'
+            'You cannot reply to a hidden or moderated discussion.'
         );
 
         $validated = $request->validate([
@@ -29,7 +29,7 @@ class ForumCommentController extends Controller
                 'integer',
                 Rule::exists('forum_comments', 'id')
                     ->where('post_id', $post->id)
-                    ->where('status', Forum_Comment::STATUS_PUBLISHED),
+                    ->whereIn('status', [Forum_Comment::STATUS_PUBLISHED, Forum_Comment::STATUS_FLAGGED]),
             ],
             'is_anonymous' => ['nullable', 'boolean'],
         ]);
@@ -56,11 +56,16 @@ class ForumCommentController extends Controller
     }
 
     /**
-     * Delete the student's own comment or reply (PBI-36).
+     * Delete the student's own comment or reply (blocked if already hidden/removed by admin).
      */
     public function destroy(Request $request, Forum_Comment $comment): RedirectResponse
     {
         abort_if($comment->user_id !== $request->user()->id, 403, 'You are not authorized to delete this comment.');
+        abort_if(
+            in_array($comment->status, [Forum_Comment::STATUS_HIDDEN, Forum_Comment::STATUS_REMOVED], true),
+            403,
+            'Comments moderated by an administrator cannot be deleted.'
+        );
 
         $postId = $comment->post_id;
         $comment->delete();

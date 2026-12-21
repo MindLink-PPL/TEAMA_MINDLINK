@@ -313,6 +313,12 @@ class User extends Authenticatable
         return $this->hasMany(Forum_Post::class, 'user_id');
     }
 
+    public function savedForumPosts(): BelongsToMany
+    {
+        return $this->belongsToMany(Forum_Post::class, 'forum_saved_posts', 'user_id', 'post_id')
+            ->withPivot('saved_at');
+    }
+
     public function forumComments(): HasMany
     {
         return $this->hasMany(Forum_Comment::class, 'user_id');

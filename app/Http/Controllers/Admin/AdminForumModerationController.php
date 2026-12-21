@@ -17,7 +17,7 @@ use Illuminate\View\View;
 class AdminForumModerationController extends Controller
 {
     /**
-     * Display the administrator forum moderation dashboard, pending reports, content lists, and audit log (PBI-37).
+     * Display the administrator forum moderation dashboard, reports table, content lists, and audit log (PBI-37).
      */
     public function index(Request $request): View
     {
@@ -26,11 +26,11 @@ class AdminForumModerationController extends Controller
             $activeTab = 'reports';
         }
 
+        $reportStatusFilter = $request->query('report_status');
         $statusFilter = $request->query('status');
         $categoryFilter = $request->query('category');
         $search = trim((string) $request->query('search', ''));
 
-        // Summary metrics for the top dashboard cards
         $metrics = [
             'total_posts' => Forum_Post::count(),
             'pending_reports' => Forum_Report::pending()->count(),
@@ -41,14 +41,21 @@ class AdminForumModerationController extends Controller
 
         $categories = Forum_Category::orderBy('name')->get();
 
-        $pendingReports = Forum_Report::with([
+        $reports = Forum_Report::with([
             'reporter',
             'post.user',
             'post.category',
             'comment.user',
             'comment.post',
         ])
-            ->pending()
+            ->when(
+                in_array($reportStatusFilter, [
+                    Forum_Report::STATUS_PENDING,
+                    Forum_Report::STATUS_REVIEWED,
+                    Forum_Report::STATUS_DISMISSED,
+                ], true),
+                fn ($q) => $q->where('status', $reportStatusFilter)
+            )
             ->latest()
             ->paginate(10, ['*'], 'reports_page')
             ->withQueryString();
@@ -80,6 +87,7 @@ class AdminForumModerationController extends Controller
             ->when(
                 in_array($statusFilter, [
                     Forum_Comment::STATUS_PUBLISHED,
+                    Forum_Comment::STATUS_FLAGGED,
                     Forum_Comment::STATUS_HIDDEN,
                     Forum_Comment::STATUS_REMOVED,
                 ], true),
@@ -97,12 +105,13 @@ class AdminForumModerationController extends Controller
 
         return view('admin.forum.index', compact(
             'activeTab',
+            'reportStatusFilter',
             'statusFilter',
             'categoryFilter',
             'search',
             'metrics',
             'categories',
-            'pendingReports',
+            'reports',
             'posts',
             'comments',
             'moderationLogs'
@@ -110,7 +119,40 @@ class AdminForumModerationController extends Controller
     }
 
     /**
-     * Hide, remove, or restore a discussion post and record the moderation audit log (PBI-37).
+     * Display the dedicated Admin Report Detail view for a reported forum post or comment (PBI-37).
+     */
+    public function showReport(Forum_Report $report): View
+    {
+        $report->load([
+            'reporter',
+            'post.user',
+            'post.category',
+            'comment.user',
+            'comment.post.category',
+        ]);
+
+        $targetComment = $report->comment;
+        $targetPost = $report->post ?? $targetComment?->post;
+
+        $historyLogs = Forum_Moderation_Log::with('admin')
+            ->when(
+                $targetComment,
+                fn ($q) => $q->where('comment_id', $targetComment->id),
+                fn ($q) => $q->where('post_id', $targetPost?->id)->whereNull('comment_id')
+            )
+            ->latest()
+            ->get();
+
+        return view('admin.forum.report-show', compact(
+            'report',
+            'targetPost',
+            'targetComment',
+            'historyLogs'
+        ));
+    }
+
+    /**
+     * Mark in review (flagged), hide (admin-only), remove, or restore a discussion post and log the action (PBI-37).
      */
     public function moderatePost(Request $request, Forum_Post $post): RedirectResponse
     {
@@ -118,6 +160,7 @@ class AdminForumModerationController extends Controller
             'action' => [
                 'required',
                 Rule::in([
+                    Forum_Moderation_Log::ACTION_FLAGGED,
                     Forum_Moderation_Log::ACTION_HIDDEN,
                     Forum_Moderation_Log::ACTION_REMOVED,
                     Forum_Moderation_Log::ACTION_RESTORED,
@@ -126,37 +169,57 @@ class AdminForumModerationController extends Controller
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
         ]);
 
+        $action = $validated['action'];
+
         $statusMap = [
+            Forum_Moderation_Log::ACTION_FLAGGED => Forum_Post::STATUS_FLAGGED,
             Forum_Moderation_Log::ACTION_HIDDEN => Forum_Post::STATUS_HIDDEN,
             Forum_Moderation_Log::ACTION_REMOVED => Forum_Post::STATUS_REMOVED,
             Forum_Moderation_Log::ACTION_RESTORED => Forum_Post::STATUS_PUBLISHED,
         ];
 
-        $newStatus = $statusMap[$validated['action']];
+        $newStatus = $statusMap[$action];
+        $hiddenByAdmin = in_array($action, [
+            Forum_Moderation_Log::ACTION_HIDDEN,
+            Forum_Moderation_Log::ACTION_REMOVED,
+        ], true);
 
-        DB::transaction(function () use ($request, $post, $validated, $newStatus) {
-            $post->update(['status' => $newStatus]);
+        $reportResolutionStatus = $action === Forum_Moderation_Log::ACTION_RESTORED
+            ? Forum_Report::STATUS_DISMISSED
+            : Forum_Report::STATUS_REVIEWED;
 
-            // Resolve any pending reports attached to this post
+        DB::transaction(function () use ($request, $post, $validated, $action, $newStatus, $hiddenByAdmin, $reportResolutionStatus) {
+            $post->update([
+                'status' => $newStatus,
+                'hidden_by_admin' => $hiddenByAdmin,
+            ]);
+
             Forum_Report::pending()
                 ->where('post_id', $post->id)
                 ->whereNull('comment_id')
-                ->update(['status' => Forum_Report::STATUS_REVIEWED]);
+                ->update(['status' => $reportResolutionStatus]);
 
             Forum_Moderation_Log::create([
                 'admin_id' => $request->user()->id,
                 'post_id' => $post->id,
                 'comment_id' => null,
-                'action' => $validated['action'],
+                'action' => $action,
                 'reason' => trim($validated['reason']),
             ]);
         });
 
-        return back()->with('success', "Post \"{$post->title}\" has been {$validated['action']} and logged.");
+        $label = match ($action) {
+            Forum_Moderation_Log::ACTION_FLAGGED => 'marked as under review',
+            Forum_Moderation_Log::ACTION_HIDDEN => 'hidden by admin',
+            Forum_Moderation_Log::ACTION_REMOVED => 'marked as removed by admin',
+            Forum_Moderation_Log::ACTION_RESTORED => 'restored to published',
+        };
+
+        return back()->with('success', "Post \"{$post->title}\" has been {$label} and logged.");
     }
 
     /**
-     * Hide, remove, or restore a comment/reply and record the moderation audit log (PBI-37).
+     * Mark in review (flagged), hide, remove, or restore a comment/reply and log the action (PBI-37).
      */
     public function moderateComment(Request $request, Forum_Comment $comment): RedirectResponse
     {
@@ -164,6 +227,7 @@ class AdminForumModerationController extends Controller
             'action' => [
                 'required',
                 Rule::in([
+                    Forum_Moderation_Log::ACTION_FLAGGED,
                     Forum_Moderation_Log::ACTION_HIDDEN,
                     Forum_Moderation_Log::ACTION_REMOVED,
                     Forum_Moderation_Log::ACTION_RESTORED,
@@ -172,32 +236,45 @@ class AdminForumModerationController extends Controller
             'reason' => ['required', 'string', 'min:5', 'max:1000'],
         ]);
 
+        $action = $validated['action'];
+
         $statusMap = [
+            Forum_Moderation_Log::ACTION_FLAGGED => Forum_Comment::STATUS_FLAGGED,
             Forum_Moderation_Log::ACTION_HIDDEN => Forum_Comment::STATUS_HIDDEN,
             Forum_Moderation_Log::ACTION_REMOVED => Forum_Comment::STATUS_REMOVED,
             Forum_Moderation_Log::ACTION_RESTORED => Forum_Comment::STATUS_PUBLISHED,
         ];
 
-        $newStatus = $statusMap[$validated['action']];
+        $newStatus = $statusMap[$action];
 
-        DB::transaction(function () use ($request, $comment, $validated, $newStatus) {
+        $reportResolutionStatus = $action === Forum_Moderation_Log::ACTION_RESTORED
+            ? Forum_Report::STATUS_DISMISSED
+            : Forum_Report::STATUS_REVIEWED;
+
+        DB::transaction(function () use ($request, $comment, $validated, $action, $newStatus, $reportResolutionStatus) {
             $comment->update(['status' => $newStatus]);
 
-            // Resolve any pending reports attached to this comment
             Forum_Report::pending()
                 ->where('comment_id', $comment->id)
-                ->update(['status' => Forum_Report::STATUS_REVIEWED]);
+                ->update(['status' => $reportResolutionStatus]);
 
             Forum_Moderation_Log::create([
                 'admin_id' => $request->user()->id,
                 'post_id' => $comment->post_id,
                 'comment_id' => $comment->id,
-                'action' => $validated['action'],
+                'action' => $action,
                 'reason' => trim($validated['reason']),
             ]);
         });
 
-        return back()->with('success', "Comment #{$comment->id} has been {$validated['action']} and logged.");
+        $label = match ($action) {
+            Forum_Moderation_Log::ACTION_FLAGGED => 'marked as under review',
+            Forum_Moderation_Log::ACTION_HIDDEN => 'hidden by admin',
+            Forum_Moderation_Log::ACTION_REMOVED => 'marked as removed by admin',
+            Forum_Moderation_Log::ACTION_RESTORED => 'restored to published',
+        };
+
+        return back()->with('success', "Comment #{$comment->id} has been {$label} and logged.");
     }
 
     /**
@@ -216,7 +293,6 @@ class AdminForumModerationController extends Controller
         DB::transaction(function () use ($request, $report, $validated) {
             $report->update(['status' => Forum_Report::STATUS_DISMISSED]);
 
-            // If this was the last pending report on a flagged post, restore its status to published
             if ($report->post_id && ! $report->comment_id) {
                 $post = Forum_Post::find($report->post_id);
                 $remainingPending = Forum_Report::pending()
@@ -226,6 +302,17 @@ class AdminForumModerationController extends Controller
 
                 if ($post && $post->status === Forum_Post::STATUS_FLAGGED && ! $remainingPending) {
                     $post->update(['status' => Forum_Post::STATUS_PUBLISHED]);
+                }
+            }
+
+            if ($report->comment_id) {
+                $comment = Forum_Comment::find($report->comment_id);
+                $remainingPending = Forum_Report::pending()
+                    ->where('comment_id', $report->comment_id)
+                    ->exists();
+
+                if ($comment && $comment->status === Forum_Comment::STATUS_FLAGGED && ! $remainingPending) {
+                    $comment->update(['status' => Forum_Comment::STATUS_PUBLISHED]);
                 }
             }
 

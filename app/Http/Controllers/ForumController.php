@@ -9,14 +9,13 @@ use App\Models\Forum_Report;
 use App\Rules\NoOffensiveWords;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class ForumController extends Controller
 {
     /**
-     * Display the student community forum feed with category filtering and search (PBI-36, PBI-38).
+     * Display the student community forum catalog with category filtering, search, and bookmark state (PBI-36, PBI-38).
      */
     public function index(Request $request): View
     {
@@ -29,15 +28,94 @@ class ForumController extends Controller
             ->get();
 
         $posts = Forum_Post::with(['user', 'category'])
-            ->withCount(['comments' => fn ($query) => $query->published()])
+            ->withCount(['comments' => fn ($query) => $query->visible()])
             ->visible()
             ->byCategory($selectedCategory)
+            ->search($search)
+            ->latest()
+            ->paginate(9)
+            ->withQueryString();
+
+        $savedPostIds = $request->user()
+            ->savedForumPosts()
+            ->pluck('forum_posts.id')
+            ->toArray();
+
+        return view('forum.index', compact('posts', 'categories', 'selectedCategory', 'search', 'savedPostIds'));
+    }
+
+    /**
+     * Display "Your Forum Library" listing only the authenticated student's own posts and moderation statuses.
+     */
+    public function myPosts(Request $request): View
+    {
+        $search = trim((string) $request->query('search', ''));
+        $statusFilter = $request->query('status');
+
+        $posts = Forum_Post::with('category')
+            ->withCount(['comments' => fn ($query) => $query->visible()])
+            ->where('user_id', $request->user()->id)
+            ->when(
+                in_array($statusFilter, [
+                    Forum_Post::STATUS_PUBLISHED,
+                    Forum_Post::STATUS_FLAGGED,
+                    Forum_Post::STATUS_HIDDEN,
+                    Forum_Post::STATUS_REMOVED,
+                ], true),
+                fn ($query) => $query->where('status', $statusFilter)
+            )
             ->search($search)
             ->latest()
             ->paginate(10)
             ->withQueryString();
 
-        return view('forum.index', compact('posts', 'categories', 'selectedCategory', 'search'));
+        return view('forum.my-posts', compact('posts', 'search', 'statusFilter'));
+    }
+
+    /**
+     * Display the student's bookmarked/saved community forum discussions.
+     */
+    public function saved(Request $request): View
+    {
+        $search = trim((string) $request->query('search', ''));
+
+        $posts = $request->user()
+            ->savedForumPosts()
+            ->with(['user', 'category'])
+            ->withCount(['comments' => fn ($query) => $query->visible()])
+            ->visible()
+            ->search($search)
+            ->orderByPivot('saved_at', 'desc')
+            ->paginate(9)
+            ->withQueryString();
+
+        $savedPostIds = $request->user()
+            ->savedForumPosts()
+            ->pluck('forum_posts.id')
+            ->toArray();
+
+        return view('forum.saved', compact('posts', 'search', 'savedPostIds'));
+    }
+
+    /**
+     * Toggle saving/bookmarking a community forum discussion for the authenticated student.
+     */
+    public function toggleSave(Request $request, Forum_Post $post): RedirectResponse
+    {
+        $user = $request->user();
+        $alreadySaved = $user->savedForumPosts()->where('post_id', $post->id)->exists();
+
+        if ($alreadySaved) {
+            $user->savedForumPosts()->detach($post->id);
+
+            return back()->with('success', 'Discussion removed from your saved forums.');
+        }
+
+        abort_if(! $post->isPubliclyVisible(), 404, 'This discussion is no longer available.');
+
+        $user->savedForumPosts()->attach($post->id, ['saved_at' => now()]);
+
+        return back()->with('success', 'Discussion saved to your bookmarks.');
     }
 
     /**
@@ -75,6 +153,7 @@ class ForumController extends Controller
             'content' => trim($validated['content']),
             'is_anonymous' => $request->boolean('is_anonymous'),
             'status' => Forum_Post::STATUS_PUBLISHED,
+            'hidden_by_admin' => false,
         ]);
 
         return redirect()
@@ -83,12 +162,12 @@ class ForumController extends Controller
     }
 
     /**
-     * Display a single discussion thread with its published comments and nested replies (PBI-36).
+     * Display a single discussion thread with its visible comments and nested replies (PBI-36).
      */
-    public function show(Forum_Post $post): View
+    public function show(Request $request, Forum_Post $post): View
     {
         abort_if(
-            ! in_array($post->status, [Forum_Post::STATUS_PUBLISHED, Forum_Post::STATUS_FLAGGED], true),
+            ! $post->canBeViewedBy($request->user()),
             404,
             'This discussion is no longer available.'
         );
@@ -97,16 +176,21 @@ class ForumController extends Controller
             'user',
             'category',
             'topLevelComments' => function ($query) {
-                $query->published()
+                $query->visible()
                     ->oldest()
                     ->with([
                         'user',
-                        'replies' => fn ($replyQuery) => $replyQuery->published()->oldest()->with('user'),
+                        'replies' => fn ($replyQuery) => $replyQuery->visible()->oldest()->with('user'),
                     ]);
             },
         ]);
 
-        return view('forum.show', compact('post'));
+        $isSaved = $request->user()
+            ->savedForumPosts()
+            ->where('post_id', $post->id)
+            ->exists();
+
+        return view('forum.show', compact('post', 'isSaved'));
     }
 
     /**
@@ -116,9 +200,9 @@ class ForumController extends Controller
     {
         abort_if($post->user_id !== $request->user()->id, 403, 'You are not authorized to edit this discussion.');
         abort_if(
-            ! in_array($post->status, [Forum_Post::STATUS_PUBLISHED, Forum_Post::STATUS_FLAGGED], true),
+            ! $post->canBeEditedBy($request->user()),
             403,
-            'Moderated discussions cannot be edited.'
+            'Discussions hidden or removed by an administrator cannot be edited.'
         );
 
         $categories = Forum_Category::active()
@@ -129,15 +213,15 @@ class ForumController extends Controller
     }
 
     /**
-     * Validate and update the student's own discussion post (PBI-36).
+     * Validate and update the student's own discussion post, including owner-controlled visibility (PBI-36).
      */
     public function update(Request $request, Forum_Post $post): RedirectResponse
     {
         abort_if($post->user_id !== $request->user()->id, 403, 'You are not authorized to update this discussion.');
         abort_if(
-            ! in_array($post->status, [Forum_Post::STATUS_PUBLISHED, Forum_Post::STATUS_FLAGGED], true),
+            ! $post->canBeEditedBy($request->user()),
             403,
-            'Moderated discussions cannot be updated.'
+            'Discussions hidden or removed by an administrator cannot be updated.'
         );
 
         $validated = $request->validate([
@@ -149,13 +233,25 @@ class ForumController extends Controller
             'title' => ['required', 'string', 'min:5', 'max:200', new NoOffensiveWords()],
             'content' => ['required', 'string', 'min:10', 'max:5000', new NoOffensiveWords()],
             'is_anonymous' => ['nullable', 'boolean'],
+            'visibility' => ['nullable', Rule::in(['published', 'hidden'])],
         ]);
+
+        $nextStatus = $post->status;
+        $requestedVisibility = $validated['visibility'] ?? null;
+
+        if ($requestedVisibility === 'hidden') {
+            $nextStatus = Forum_Post::STATUS_HIDDEN;
+        } elseif ($requestedVisibility === 'published' && $post->isHiddenByOwner()) {
+            $nextStatus = Forum_Post::STATUS_PUBLISHED;
+        }
 
         $post->update([
             'category_id' => $validated['category_id'],
             'title' => trim($validated['title']),
             'content' => trim($validated['content']),
             'is_anonymous' => $request->boolean('is_anonymous'),
+            'status' => $nextStatus,
+            'hidden_by_admin' => false,
         ]);
 
         return redirect()
@@ -164,17 +260,66 @@ class ForumController extends Controller
     }
 
     /**
-     * Delete the student's own discussion post (PBI-36).
+     * Delete the student's own discussion post (blocked if already hidden/removed by admin to preserve audit logs).
      */
     public function destroy(Request $request, Forum_Post $post): RedirectResponse
     {
         abort_if($post->user_id !== $request->user()->id, 403, 'You are not authorized to delete this discussion.');
+        abort_if(
+            $post->isHiddenByAdmin() || $post->isRemoved(),
+            403,
+            'Discussions moderated by an administrator cannot be deleted.'
+        );
 
         $post->delete();
 
         return redirect()
-            ->route('forum.index')
+            ->route('forum.my-posts')
             ->with('success', 'Your discussion post has been deleted.');
+    }
+
+    /**
+     * Display the dedicated "Reporting a Content" page for a post or comment/reply (PBI-37).
+     */
+    public function showReportForm(Request $request): View|RedirectResponse
+    {
+        $postId = $request->query('post_id');
+        $commentId = $request->query('comment_id');
+
+        if ((empty($postId) && empty($commentId)) || (! empty($postId) && ! empty($commentId))) {
+            return redirect()
+                ->route('forum.index')
+                ->with('error', 'Please select a valid discussion or comment to report.');
+        }
+
+        $post = $postId ? Forum_Post::with(['user', 'category'])->findOrFail($postId) : null;
+        $comment = $commentId ? Forum_Comment::with(['user', 'post.category'])->findOrFail($commentId) : null;
+        $parentPost = $post ?? $comment?->post;
+
+        if (($post && ! $post->isPubliclyVisible()) || ($comment && ! $comment->isPubliclyVisible())) {
+            return redirect()
+                ->route('forum.index')
+                ->with('error', 'This content is no longer available to report.');
+        }
+
+        $reporterId = $request->user()->id;
+        $targetOwnerId = $post?->user_id ?? $comment?->user_id;
+
+        if ($targetOwnerId === $reporterId) {
+            return redirect()
+                ->route('forum.show', $parentPost)
+                ->with('error', 'You cannot report your own post or comment.');
+        }
+
+        $alreadyReported = $this->hasPendingReport($reporterId, $post, $comment);
+
+        if ($alreadyReported) {
+            return redirect()
+                ->route('forum.show', $parentPost)
+                ->with('error', 'You have already reported this content and it is pending administrator review.');
+        }
+
+        return view('forum.report', compact('post', 'comment', 'parentPost'));
     }
 
     /**
@@ -191,38 +336,51 @@ class ForumController extends Controller
         $reporterId = $request->user()->id;
         $post = ! empty($validated['post_id']) ? Forum_Post::findOrFail($validated['post_id']) : null;
         $comment = ! empty($validated['comment_id']) ? Forum_Comment::findOrFail($validated['comment_id']) : null;
+        $redirectPostId = $post?->id ?? $comment?->post_id;
+
+        if (($post && ! $post->isPubliclyVisible()) || ($comment && ! $comment->isPubliclyVisible())) {
+            return redirect()
+                ->route('forum.index')
+                ->with('error', 'This content is no longer available to report.');
+        }
 
         // Prevent students from reporting their own content
         $targetOwnerId = $post?->user_id ?? $comment?->user_id;
         if ($targetOwnerId === $reporterId) {
-            return back()->with('error', 'You cannot report your own post or comment.');
+            return redirect()
+                ->route('forum.show', $redirectPostId)
+                ->with('error', 'You cannot report your own post or comment.');
         }
 
         // Prevent duplicate pending reports by the same student for the same target
-        $alreadyReported = Forum_Report::pending()
+        if ($this->hasPendingReport($reporterId, $post, $comment)) {
+            return redirect()
+                ->route('forum.show', $redirectPostId)
+                ->with('error', 'You have already reported this content and it is pending administrator review.');
+        }
+
+        Forum_Report::create([
+            'reporter_id' => $reporterId,
+            'post_id' => $post?->id,
+            'comment_id' => $comment?->id,
+            'reason' => trim($validated['reason']),
+            'status' => Forum_Report::STATUS_PENDING,
+        ]);
+
+        return redirect()
+            ->route('forum.show', $redirectPostId)
+            ->with('success', 'Thank you. Your report has been submitted to the administrators for review.');
+    }
+
+    /**
+     * Check whether the given student already has a pending report for the same post or comment.
+     */
+    private function hasPendingReport(int $reporterId, ?Forum_Post $post, ?Forum_Comment $comment): bool
+    {
+        return Forum_Report::pending()
             ->where('reporter_id', $reporterId)
             ->when($post, fn ($q) => $q->where('post_id', $post->id)->whereNull('comment_id'))
             ->when($comment, fn ($q) => $q->where('comment_id', $comment->id))
             ->exists();
-
-        if ($alreadyReported) {
-            return back()->with('error', 'You have already reported this content and it is pending administrator review.');
-        }
-
-        DB::transaction(function () use ($reporterId, $post, $comment, $validated) {
-            Forum_Report::create([
-                'reporter_id' => $reporterId,
-                'post_id' => $post?->id,
-                'comment_id' => $comment?->id,
-                'reason' => trim($validated['reason']),
-                'status' => Forum_Report::STATUS_PENDING,
-            ]);
-
-            if ($post && $post->status === Forum_Post::STATUS_PUBLISHED) {
-                $post->update(['status' => Forum_Post::STATUS_FLAGGED]);
-            }
-        });
-
-        return back()->with('success', 'Thank you. Your report has been submitted to the administrators for review.');
     }
 }
