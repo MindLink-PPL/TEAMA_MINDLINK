@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Availability;
 use App\Models\CounsellingRequest;
 use App\Models\User;
+use App\Services\AnonymizedActivitySummaryService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -15,22 +16,25 @@ class CounsellorPortalController extends Controller
     /**
      * Display the unified role-based portal dashboard (PG-01 Student, PG-05 Counsellor, PG-06 Admin).
      */
-    public function dashboard(): View
+    public function dashboard(AnonymizedActivitySummaryService $summaryService): View
     {
         $user = auth()->user()->load('role.permissions');
         $upcomingAppointment = null;
         $studentRequests = collect();
         $counsellorData = [];
+        $adminSummary = [];
 
         if ($user->isStudent()) {
             $studentRequests = $user->counsellingRequests()->latest()->get();
             $upcomingAppointment = $studentRequests->first();
         } elseif ($user->isCounsellor()) {
             $counsellorData = self::getWorkspaceData();
+        } elseif ($user->isAdmin()) {
+            $adminSummary = $summaryService->summarize(['period' => 'all']);
         }
 
         return view('dashboard', array_merge(
-            compact('user', 'upcomingAppointment', 'studentRequests'),
+            compact('user', 'upcomingAppointment', 'studentRequests', 'adminSummary'),
             $counsellorData
         ));
     }

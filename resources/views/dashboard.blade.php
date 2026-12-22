@@ -70,63 +70,93 @@
             </div>
 
             <!-- Bottom Grid: Weekly request activity (Left) & Content/Privacy (Right) -->
+            @php
+                $overviewKpis = $adminSummary['kpis'] ?? [
+                    'total_requests' => 0,
+                    'first_time_count' => 0,
+                    'follow_up_count' => 0,
+                    'completion_rate' => 0,
+                    'cancellation_rate' => 0,
+                ];
+                $overviewTrend = $adminSummary['weekly_trend'] ?? [];
+                $overviewContent = $adminSummary['content_metrics'] ?? [
+                    'published_articles' => \Illuminate\Support\Facades\Schema::hasColumn('articles', 'status')
+                        ? \App\Models\Article::where('status', 'published')->count()
+                        : \App\Models\Article::count(),
+                    'draft_articles' => \Illuminate\Support\Facades\Schema::hasColumn('articles', 'status')
+                        ? \App\Models\Article::where('status', 'draft')->count()
+                        : 0,
+                    'pending_counsellors' => \App\Models\User::where('role', 'counsellor')->where('verification_status', 'pending')->count(),
+                ];
+            @endphp
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
                 <!-- Left: Weekly request activity (Bar Chart) -->
                 <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
-                    <div class="mb-4">
-                        <h3 class="text-base font-bold text-slate-900">Weekly request activity</h3>
-                        <p class="text-xs text-slate-500 mt-0.5">Aggregate counts; no personal counselling notes are shown.</p>
+                    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-base font-bold text-slate-900">Weekly request activity</h3>
+                            <p class="text-xs text-slate-500 mt-0.5">Aggregate counts; no personal counselling notes are shown.</p>
+                        </div>
+                        <a href="{{ route('admin.activity.index') }}" class="text-xs font-bold text-[#0d9488] hover:underline shrink-0">
+                            View Anonymized Activity Summary &rarr;
+                        </a>
                     </div>
 
-                    <!-- Visual Chart Container (Figma exact replicate) -->
+                    <!-- Anonymized Counselling KPI Strip -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                        <div class="p-3 rounded-xl bg-[#f8fafc] border border-slate-100">
+                            <div class="text-[11px] text-slate-500 font-medium">Total requests</div>
+                            <div class="text-lg font-extrabold text-[#0f2a4a]">{{ $overviewKpis['total_requests'] }}</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-[#f8fafc] border border-slate-100">
+                            <div class="text-[11px] text-slate-500 font-medium">First-time / Follow-up</div>
+                            <div class="text-lg font-extrabold text-[#0f2a4a]">{{ $overviewKpis['first_time_count'] }} / {{ $overviewKpis['follow_up_count'] }}</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-[#ebf8f3] border border-[#bbf7d0]/70">
+                            <div class="text-[11px] text-slate-600 font-medium">Finished rate</div>
+                            <div class="text-lg font-extrabold text-[#059669]">{{ $overviewKpis['completion_rate'] }}%</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-[#fef4ea] border border-[#fed7aa]/70">
+                            <div class="text-[11px] text-slate-600 font-medium">Cancelled rate</div>
+                            <div class="text-lg font-extrabold text-[#ea580c]">{{ $overviewKpis['cancellation_rate'] }}%</div>
+                        </div>
+                    </div>
+
+                    <!-- Visual Chart Container (Live Aggregate Weekly Counts) -->
                     <div class="bg-[#f8fafc] rounded-xl p-6 sm:p-8 flex items-end justify-around h-64 border border-slate-100">
-                        <!-- Bar 1: W1 -->
-                        <div class="flex flex-col items-center gap-2 h-full justify-end group">
-                            <span class="text-xs font-bold text-slate-600">8</span>
-                            <div class="w-10 sm:w-12 bg-[#14b8a6] hover:bg-[#0d9488] transition-all rounded-lg" style="height: 40%;"></div>
-                            <span class="text-xs font-semibold text-slate-500 mt-1">W1</span>
-                        </div>
-
-                        <!-- Bar 2: W2 -->
-                        <div class="flex flex-col items-center gap-2 h-full justify-end group">
-                            <span class="text-xs font-bold text-slate-600">12</span>
-                            <div class="w-10 sm:w-12 bg-[#14b8a6] hover:bg-[#0d9488] transition-all rounded-lg" style="height: 60%;"></div>
-                            <span class="text-xs font-semibold text-slate-500 mt-1">W2</span>
-                        </div>
-
-                        <!-- Bar 3: W3 -->
-                        <div class="flex flex-col items-center gap-2 h-full justify-end group">
-                            <span class="text-xs font-bold text-slate-600">10</span>
-                            <div class="w-10 sm:w-12 bg-[#14b8a6] hover:bg-[#0d9488] transition-all rounded-lg" style="height: 50%;"></div>
-                            <span class="text-xs font-semibold text-slate-500 mt-1">W3</span>
-                        </div>
-
-                        <!-- Bar 4: W4 -->
-                        <div class="flex flex-col items-center gap-2 h-full justify-end group">
-                            <span class="text-xs font-bold text-slate-600">17</span>
-                            <div class="w-10 sm:w-12 bg-[#14b8a6] hover:bg-[#0d9488] transition-all rounded-lg" style="height: 85%;"></div>
-                            <span class="text-xs font-semibold text-slate-500 mt-1">W4</span>
-                        </div>
-
-                        <!-- Bar 5: W5 -->
-                        <div class="flex flex-col items-center gap-2 h-full justify-end group">
-                            <span class="text-xs font-bold text-slate-600">14</span>
-                            <div class="w-10 sm:w-12 bg-[#14b8a6] hover:bg-[#0d9488] transition-all rounded-lg" style="height: 70%;"></div>
-                            <span class="text-xs font-semibold text-slate-500 mt-1">W5</span>
-                        </div>
+                        @forelse ($overviewTrend as $week)
+                            <div class="flex flex-col items-center gap-2 h-full justify-end group">
+                                <span class="text-xs font-bold text-slate-600">{{ $week['total'] }}</span>
+                                <div class="w-10 sm:w-12 bg-[#14b8a6] hover:bg-[#0d9488] transition-all rounded-lg" style="height: {{ $week['height_pct'] }}%;"></div>
+                                <span class="text-xs font-semibold text-slate-500 mt-1">{{ $week['label'] }}</span>
+                            </div>
+                        @empty
+                            <p class="text-xs text-slate-500 self-center">No aggregate request traffic recorded yet.</p>
+                        @endforelse
                     </div>
 
-                    <!-- Role Quick Actions -->
+                    <!-- Role & Activity Quick Actions -->
                     <div class="mt-6 pt-5 border-t border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-4">
                         <div class="text-xs text-slate-500">
-                            Looking to modify user security privileges? Access the dedicated directory:
+                            Inspect anonymized counselling rates, modes, and traffic trends without student PII:
                         </div>
-                        <a href="{{ route('admin.users.index') }}" class="px-4 py-2 bg-[#0d9488] hover:bg-[#0f766e] text-white text-xs font-bold rounded-xl shadow-2xs transition flex items-center gap-2">
-                            <span>Open User & Role Management</span>
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
-                            </svg>
-                        </a>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <a href="{{ route('admin.activity.index') }}" class="px-4 py-2 bg-[#0f2a4a] hover:bg-slate-800 text-white text-xs font-bold rounded-xl shadow-2xs transition">
+                                Anonymized Activity
+                            </a>
+                            <a href="{{ route('admin.reports.index') }}" class="px-4 py-2 border border-[#0f2a4a]/20 bg-white hover:bg-slate-50 text-[#0f2a4a] text-xs font-bold rounded-xl shadow-2xs transition">
+                                Export Reports
+                            </a>
+                            <a href="{{ route('admin.audit-logs.index') }}" class="px-4 py-2 border border-[#0f2a4a]/20 bg-white hover:bg-slate-50 text-[#0f2a4a] text-xs font-bold rounded-xl shadow-2xs transition">
+                                Audit Logs
+                            </a>
+                            <a href="{{ route('admin.users.index') }}" class="px-4 py-2 bg-[#0d9488] hover:bg-[#0f766e] text-white text-xs font-bold rounded-xl shadow-2xs transition flex items-center gap-2">
+                                <span>Open User & Role Management</span>
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3" />
+                                </svg>
+                            </a>
+                        </div>
                     </div>
                 </div>
 
@@ -140,21 +170,21 @@
                             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                                 <span class="text-slate-600">Published resources</span>
                                 <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#ecfdf5] text-[#059669] font-bold text-xs">
-                                    24
+                                    {{ $overviewContent['published_articles'] }}
                                 </span>
                             </div>
 
                             <div class="flex items-center justify-between pb-3 border-b border-slate-100">
                                 <span class="text-slate-600">Draft resources</span>
                                 <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-slate-100 text-slate-600 font-bold text-xs">
-                                    5
+                                    {{ $overviewContent['draft_articles'] }}
                                 </span>
                             </div>
 
                             <div class="flex items-center justify-between">
                                 <span class="text-slate-600">Awaiting review</span>
                                 <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#fef4ea] text-[#ea580c] font-bold text-xs">
-                                    3
+                                    {{ $overviewContent['pending_counsellors'] }}
                                 </span>
                             </div>
                         </div>

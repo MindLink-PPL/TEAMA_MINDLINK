@@ -1,6 +1,6 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\Browser\Sprint1\CounsellingRequestManagement;
 
 use App\Models\Counsellor;
 use App\Models\CounsellingRequest;
