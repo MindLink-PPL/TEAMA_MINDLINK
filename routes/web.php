@@ -10,12 +10,14 @@ use App\Http\Controllers\ArticleController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CounsellingController;
 use App\Http\Controllers\Counsellor\CounsellorPortalController;
+use App\Http\Controllers\Counsellor\CounsellorFollowUpController;
 use App\Http\Controllers\CounsellorController;
 use App\Http\Controllers\ForumCommentController;
 use App\Http\Controllers\ForumController;
 use App\Http\Controllers\InformedConsentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QuestionnaireController;
+use App\Http\Controllers\StudentFeedbackController;
 use Illuminate\Support\Facades\Route;
 
 // Landing Page
@@ -69,8 +71,15 @@ Route::delete('/counselling/{counsellingRequest}', [CounsellingController::class
 Route::get('/counsellor/dashboard', [CounsellorController::class, 'index'])->name('counsellor.dashboard');
 Route::patch('/counsellor/requests/{id}/status', [CounsellorController::class, 'updateStatus'])->name('counsellor.updateStatus');
 
-// Admin Consent Records Table (PBI #7)
+// Informed Consent Management - Student (PBI #6) & Admin (PBI #7)
+Route::get('/informed-consent', [InformedConsentController::class, 'show'])->name('consent.show');
+Route::post('/informed-consent', [InformedConsentController::class, 'store'])->name('consent.store');
+Route::post('/counselling/request/consent', [InformedConsentController::class, 'store'])->name('counselling.request.consent.store');
+Route::patch('/informed-consent/withdraw', [InformedConsentController::class, 'withdraw'])->name('consent.withdraw');
+
 Route::get('/admin/consents', [InformedConsentController::class, 'index'])->name('admin.consents.index');
+Route::patch('/admin/consents/{informedConsent}', [InformedConsentController::class, 'update'])->name('admin.consents.update');
+Route::patch('/admin/consents/{informedConsent}/revoke', [InformedConsentController::class, 'revoke'])->name('admin.consents.revoke');
 
 // Role-Based Portal Dashboard (PG-01 Student, PG-05 Counsellor, PG-06 Admin)
 Route::get('/dashboard', [CounsellorPortalController::class, 'dashboard'])
@@ -102,6 +111,16 @@ Route::middleware(['auth', 'role:counsellor', 'counsellor.verified'])->prefix('c
     Route::post('/notes', [CounsellorPortalController::class, 'storeSessionNote'])->name('notes.store');
     Route::get('/schedule', [CounsellorPortalController::class, 'schedule'])->name('schedule');
     Route::get('/records', [CounsellorPortalController::class, 'records'])->name('records');
+    // Counsellor Follow-Up & Wellbeing Monitoring (FR-11 / PBI #28)
+    Route::get('/follow-ups', [CounsellorFollowUpController::class, 'index'])->name('follow-ups.index');
+    Route::get('/follow-ups/create', [CounsellorFollowUpController::class, 'create'])->name('follow-ups.create');
+    Route::post('/follow-ups', [CounsellorFollowUpController::class, 'store'])->name('follow-ups.store');
+    Route::get('/follow-ups/{followUp}/edit', [CounsellorFollowUpController::class, 'edit'])->name('follow-ups.edit');
+    Route::put('/follow-ups/{followUp}', [CounsellorFollowUpController::class, 'update'])->name('follow-ups.update');
+    Route::delete('/follow-ups/{followUp}', [CounsellorFollowUpController::class, 'destroy'])->name('follow-ups.destroy');
+    // Counsellor Feedback & Recommendations (FR-11 / PBI #29)
+    Route::get('/follow-ups/{followUp}/feedback', [CounsellorFollowUpController::class, 'editFeedback'])->name('follow-ups.feedback.edit');
+    Route::put('/follow-ups/{followUp}/feedback', [CounsellorFollowUpController::class, 'updateFeedback'])->name('follow-ups.feedback.update');
     Route::post('/availability', [AppointmentController::class, 'storeAvailability'])->name('availability.store');
     Route::delete('/availability/{availability}', [AppointmentController::class, 'destroyAvailability'])->name('availability.destroy');
 });
@@ -112,6 +131,10 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::get('/literacy', [ArticleController::class, 'index'])->name('literacy');
     Route::get('/wellbeing', [QuestionnaireController::class, 'index'])->name('wellbeing');
     Route::get('/counselling', [CounsellingController::class, 'create'])->name('counselling');
+    // Student Post-Counselling Feedback & Guidance (FR-11 / PBI #27)
+    Route::get('/feedback', [StudentFeedbackController::class, 'index'])->name('feedback.index');
+    Route::get('/feedback/{followUp}', [StudentFeedbackController::class, 'show'])->name('feedback.show');
+    Route::patch('/feedback/{followUp}/review', [StudentFeedbackController::class, 'markReviewed'])->name('feedback.review');
 });
 
 // Student Appointment Scheduling APIs
