@@ -114,6 +114,16 @@
                         <span>Reports & Consents</span>
                     </a>
 
+                    <a
+                        href="{{ route('admin.forum.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('admin.forum.*') ? 'bg-[#1b3d66] text-white shadow-sm' : 'text-slate-300 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold {{ request()->routeIs('admin.forum.*') ? 'bg-[#14b8a6] text-white' : 'bg-[#1c4068] text-teal-300' }}">
+                            F
+                        </div>
+                        <span>Forum Moderation</span>
+                    </a>
+
                 @elseif ($isCounsellor)
                     <!-- Counsellor Navigation (Matching PG-05) -->
                     <a
@@ -210,12 +220,21 @@
 
                     <a
                         href="{{ route('student.feedback.index') }}"
-                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('student.feedback.*') ? 'bg-[#214b6e] text-white shadow-sm' : 'text-slate-200 hover:bg-[#153457] hover:text-white' }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('student.feedback.*') ? 'bg-[#214b6e] text-white shadow-sm' : 'text-slate-200 hover:bg-[#153457] hover:text-white' }}
                     >
                         <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-[#1c9c8c] text-white">
-                            F
+                            FB
                         </div>
                         <span>Feedback</span>
+                        </a>
+                        <a
+                            href="{{ route('forum.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('forum.*') ? 'bg-[#214b6e] text-white shadow-sm' : 'text-slate-200 hover:bg-[#153457] hover:text-white' }}"
+                        >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-[#1c9c8c] text-white">
+                            F
+                        </di>
+                        <span>Forum</span>
                     </a>
                 @endif
             </nav>

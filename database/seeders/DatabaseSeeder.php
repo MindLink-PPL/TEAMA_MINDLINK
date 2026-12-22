@@ -253,6 +253,7 @@ class DatabaseSeeder extends Seeder
             QuizSeeder::class,
             CounsellorSeeder::class,
             ArticleSeeder::class,
+            ForumSeeder::class,
         ]);
 
         // 6. Seed Counselling Requests matching PG-01 & PG-05
