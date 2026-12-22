@@ -33,7 +33,7 @@
             <div>
                 <h2 class="text-2xl font-bold text-[#0f2a4a] tracking-tight">Request queue &amp; triage</h2>
                 <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                    Review incoming student requests, inspect authorised wellbeing indicators, and assign appropriate support.
+                    Review incoming student requests, inspect flagged urgent cases, and assign appropriate support.
                 </p>
             </div>
             <div>
@@ -42,6 +42,23 @@
                 </a>
             </div>
         </div>
+
+        @if(($urgentPendingCount ?? 0) > 0)
+            <div class="bg-rose-50 border border-rose-200 rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs">
+                <div>
+                    <p class="text-sm font-bold text-rose-900">
+                        &#9873; {{ $urgentPendingCount }} {{ $urgentPendingCount === 1 ? 'request' : 'requests' }} flagged for immediate support &amp; help
+                    </p>
+                    <p class="text-xs text-rose-700 mt-0.5">
+                        Urgent student concerns are automatically prioritized at the top of the queue.
+                    </p>
+                </div>
+                <a href="{{ route('counsellor.requests', ['priority' => 'Urgent Flagged', 'search' => $search ?: null]) }}"
+                   class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition shrink-0">
+                    Filter Urgent Flags
+                </a>
+            </div>
+        @endif
 
         <!-- Search & Priority Filter Bar -->
         <div class="space-y-3">
@@ -94,7 +111,7 @@
                     };
                 @endphp
 
-                <div class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+                <div class="bg-white rounded-2xl border {{ $req->is_urgent_flagged ? 'border-rose-200 border-l-4 border-l-rose-500' : 'border-slate-200/90' }} p-6 shadow-2xs space-y-4">
                     <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
                         <div class="space-y-1.5">
                             <div class="flex flex-wrap items-center gap-2.5">
@@ -102,6 +119,15 @@
                                 <span class="px-3 py-0.5 text-xs font-semibold rounded-full {{ $badgeStyle }}">
                                     {{ $req->priority ?: 'Scheduled' }}
                                 </span>
+                                @if ($req->is_urgent_flagged)
+                                    <span class="px-3 py-0.5 text-xs font-bold rounded-full bg-rose-100 text-rose-800 border border-rose-300">
+                                        &#9873; {{ $req->severity_label }}
+                                    </span>
+                                @elseif ($req->severity_level === 'moderate')
+                                    <span class="px-3 py-0.5 text-xs font-semibold rounded-full bg-amber-50 text-amber-800 border border-amber-200">
+                                        Moderate Concern
+                                    </span>
+                                @endif
                                 <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-slate-100 text-slate-600">
                                     {{ $req->session_mode }}
                                 </span>
@@ -116,6 +142,12 @@
                                 <strong>Concern:</strong> {{ $req->concern }} &bull;
                                 <strong>Requested slot:</strong> {{ $req->scheduled_date }} at {{ $req->scheduled_time }}
                             </div>
+
+                            @if ($req->flag_reason)
+                                <p class="text-xs {{ $req->is_urgent_flagged ? 'text-rose-800 bg-rose-50 border-rose-200' : 'text-amber-800 bg-amber-50 border-amber-200' }} p-2.5 rounded-xl border mt-2">
+                                    <strong>System Flag:</strong> {{ $req->flag_reason }}
+                                </p>
+                            @endif
 
                             @if ($req->notes)
                                 <p class="text-xs text-slate-500 bg-[#f8fafc] p-3 rounded-xl border border-slate-100 mt-2">
@@ -180,6 +212,16 @@
                 </div>
 
                 <div class="space-y-4 text-sm text-slate-700">
+                    <template x-if="selectedRequest?.is_urgent_flagged">
+                        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-rose-800">&#9873; Immediate Support Flag</span>
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300" x-text="selectedRequest?.severity_label"></span>
+                            </div>
+                            <p class="text-xs text-rose-800 leading-relaxed" x-text="selectedRequest?.flag_reason || 'This concern has been flagged for immediate counsellor attention and support.'"></p>
+                        </div>
+                    </template>
+
                     <div class="bg-[#f8fafc] border border-slate-200/80 rounded-2xl p-4 space-y-3">
                         <div>
                             <span class="text-xs font-bold uppercase text-slate-400 block">Full Concern Description</span>

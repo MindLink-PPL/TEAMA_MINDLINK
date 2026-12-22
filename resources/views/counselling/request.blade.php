@@ -64,6 +64,17 @@
                         <span>{{ session('success') }}</span>
                         <span class="text-xs bg-teal-200/70 text-teal-900 px-2.5 py-0.5 rounded-full font-bold">Saved</span>
                     </div>
+                    @if(session('urgency_flagged'))
+                        <div class="bg-rose-50 border border-rose-200 text-rose-900 px-5 py-4 rounded-xl text-xs shadow-2xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                            <div>
+                                <p class="font-bold text-sm">Priority Flagged: Immediate Support Needed</p>
+                                <p class="mt-0.5 text-rose-800">MindLink has flagged your request so a counsellor can review your situation urgently. If you are in immediate danger, please contact campus security or emergency services (112 / 119).</p>
+                            </div>
+                            <span class="shrink-0 inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+                                {{ session('severity_level') === 'critical' ? 'Critical Flag' : 'High Urgency Flag' }}
+                            </span>
+                        </div>
+                    @endif
                 @endif
 
                 @if(!empty($isAppointmentManager))
@@ -164,6 +175,7 @@
 
                         <input type="hidden" name="concern" :value="concern">
                         <input type="hidden" name="goals" :value="goals">
+                        <input type="hidden" name="student_urgency" :value="studentUrgency">
                         <input type="hidden" name="consent_agreed" :value="consentAgreed ? '1' : ''">
                         <input type="hidden" name="counsellor_id" :value="selectedCounsellorId">
                         <input type="hidden" name="appointment_mode" :value="appointmentMode">
@@ -197,6 +209,36 @@
                                             <span class="text-[11px] text-slate-400"><span x-text="goals.length"></span> / 500 max</span>
                                         </div>
                                         <textarea rows="2" maxlength="500" x-model="goals" class="w-full rounded-xl border border-slate-300 p-3 text-sm focus:ring-2 focus:ring-[#1c9c8c] text-slate-800" placeholder="What do you hope to achieve from this session? (Optional)"></textarea>
+                                    </div>
+                                    <div>
+                                        <div class="flex justify-between items-center mb-2">
+                                            <label for="student_urgency_select" class="block text-xs font-semibold text-slate-600 uppercase tracking-wider">Condition Urgency (Optional)</label>
+                                            <span class="text-[11px] text-slate-400">System auto-assesses severity</span>
+                                        </div>
+                                        <select id="student_urgency_select" x-model="studentUrgency" class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white text-slate-800 focus:ring-2 focus:ring-[#1c9c8c]">
+                                            <option value="auto">Let MindLink assess automatically from my concern</option>
+                                            <option value="normal">Standard — Routine emotional or academic support</option>
+                                            <option value="moderate">Moderate — Affecting my sleep, focus, or daily routine</option>
+                                            <option value="urgent">Urgent — I need immediate support and help</option>
+                                        </select>
+                                    </div>
+                                    <div x-show="concern.trim().length > 0 || studentUrgency !== 'auto'"
+                                         :class="isUrgentPreview
+                                            ? 'bg-rose-50 border-rose-200 text-rose-900'
+                                            : (assessedSeverity === 'moderate' ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-slate-50 border-slate-200 text-slate-700')"
+                                         class="rounded-xl border p-3.5 text-xs space-y-1 transition">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-bold uppercase tracking-wider text-[11px]">System Condition Assessment</span>
+                                            <span :class="isUrgentPreview ? 'bg-rose-100 text-rose-800 border-rose-300' : (assessedSeverity === 'moderate' ? 'bg-amber-100 text-amber-800 border-amber-300' : 'bg-white text-slate-700 border-slate-300')"
+                                                  class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border"
+                                                  x-text="assessedSeverityLabel"></span>
+                                        </div>
+                                        <p x-show="isUrgentPreview" class="text-rose-800 leading-relaxed">
+                                            MindLink will flag this request for immediate counsellor attention so you can be prioritized for support.
+                                        </p>
+                                        <p x-show="assessedSeverity === 'critical'" class="text-rose-900 font-semibold">
+                                            If you are in immediate danger or experiencing a crisis, please contact campus security or emergency services (112 / 119) right away.
+                                        </p>
                                     </div>
                                     <div class="pt-2 flex justify-end">
                                         <button type="button" @click="validateStep1()" class="bg-[#1c9c8c] hover:bg-[#157a6e] text-white font-medium px-6 py-2.5 rounded-xl transition shadow-2xs cursor-pointer">
@@ -370,6 +412,12 @@
                                             <p class="mt-0.5 text-slate-900 font-medium"><span x-text="appointmentMode"></span> — <span x-text="formattedDate"></span>, <span x-text="selectedTime"></span></p>
                                         </div>
                                         <div>
+                                            <span class="font-bold text-xs uppercase text-slate-400 block">Condition Flag:</span>
+                                            <span :class="isUrgentPreview ? 'bg-rose-100 text-rose-800 border-rose-200' : (assessedSeverity === 'moderate' ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-slate-200/70 text-slate-700 border-slate-300')"
+                                                  class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-bold border"
+                                                  x-text="assessedSeverityLabel"></span>
+                                        </div>
+                                        <div>
                                             <span class="font-bold text-xs uppercase text-slate-400 block">Consent Status:</span>
                                             <p class="mt-0.5 text-[#157a6e] font-bold">Accepted ✓</p>
                                         </div>
@@ -405,6 +453,12 @@
                                     <p class="text-sm font-medium text-slate-800 mt-0.5" x-text="(formattedDate || 'No date') + ', ' + (selectedTime || 'No time')"></p>
                                 </div>
                                 <div>
+                                    <p class="text-xs text-slate-400 font-medium uppercase">Condition Flag</p>
+                                    <span :class="isUrgentPreview ? 'bg-rose-100 text-rose-800 border-rose-200' : (assessedSeverity === 'moderate' ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-slate-100 text-slate-700 border-slate-200')"
+                                          class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-xs font-bold border"
+                                          x-text="assessedSeverityLabel"></span>
+                                </div>
+                                <div>
                                     <p class="text-xs text-slate-400 font-medium uppercase">Status</p>
                                     <p class="text-sm font-medium text-slate-800 mt-0.5" x-text="step === 4 ? 'Ready for submission' : 'Draft – not yet submitted'"></p>
                                 </div>
@@ -437,6 +491,15 @@
                                             <div class="text-slate-500 mt-0.5">{{ $appt->scheduled_date ?? $appt->appointment_date }} at {{ $appt->scheduled_time ?? $appt->appointment_time }} &bull; {{ $appt->session_mode ?? $appt->appointment_mode }}</div>
                                         </div>
                                         <div class="flex items-center gap-2.5 self-start sm:self-center shrink-0">
+                                            @if($appt->is_urgent_flagged)
+                                                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                                    {{ $appt->severity_level === 'critical' ? 'Immediate Support Flag' : 'High Urgency Flag' }}
+                                                </span>
+                                            @elseif($appt->severity_level === 'moderate')
+                                                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+                                                    Moderate
+                                                </span>
+                                            @endif
                                             <span class="px-3 py-1 rounded-full font-semibold {{ $statusBadge }}">
                                                 {{ $appt->status }}
                                             </span>
@@ -490,6 +553,7 @@
                     <p><strong>Counsellor:</strong> <span x-text="selectedCounsellorName"></span></p>
                     <p><strong>Scheduled:</strong> <span x-text="formattedDate"></span> at <span x-text="selectedTime"></span></p>
                     <p><strong>Format:</strong> <span x-text="appointmentMode"></span></p>
+                    <p><strong>Condition Flag:</strong> <span :class="isUrgentPreview ? 'text-rose-700 font-bold' : 'text-slate-700 font-semibold'" x-text="assessedSeverityLabel"></span></p>
                     <p><strong>Status:</strong> <span class="text-amber-600 font-semibold">Under Review</span></p>
                 </div>
 
@@ -516,7 +580,45 @@
                 bookedSlots: @json($bookedSlots),
                 concern: @json(old('concern', '')),
                 goals: @json(old('goals', '')),
+                studentUrgency: @json(old('student_urgency', 'auto')),
+                severityIndicators: @json($severityIndicators ?? ['critical' => [], 'high' => [], 'moderate' => []]),
                 consentAgreed: {{ old('consent_agreed') ? 'true' : 'false' }},
+
+                matchesAnyIndicator(text, list) {
+                    const lower = (text || '').toLowerCase();
+                    return (list || []).some(phrase => {
+                        const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                        return new RegExp('\\b' + escaped + '\\b', 'i').test(lower);
+                    });
+                },
+
+                get assessedSeverity() {
+                    const combined = `${this.concern} ${this.goals}`.trim();
+                    if (this.matchesAnyIndicator(combined, this.severityIndicators.critical)) {
+                        return 'critical';
+                    }
+                    if (this.matchesAnyIndicator(combined, this.severityIndicators.high)) {
+                        return 'high';
+                    }
+                    if (this.studentUrgency === 'urgent') {
+                        return 'high';
+                    }
+                    if (this.matchesAnyIndicator(combined, this.severityIndicators.moderate) || this.studentUrgency === 'moderate') {
+                        return 'moderate';
+                    }
+                    return 'normal';
+                },
+
+                get isUrgentPreview() {
+                    return this.assessedSeverity === 'critical' || this.assessedSeverity === 'high';
+                },
+
+                get assessedSeverityLabel() {
+                    if (this.assessedSeverity === 'critical') return 'Critical • Immediate Support';
+                    if (this.assessedSeverity === 'high') return 'High Urgency • Priority Flag';
+                    if (this.assessedSeverity === 'moderate') return 'Moderate Concern';
+                    return 'Standard';
+                },
                 appointmentMode: @json(old('appointment_mode', 'In person')),
                 selectedCounsellorId: '{{ old("counsellor_id", "") }}',
                 selectedCounsellorName: '',

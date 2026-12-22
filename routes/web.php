@@ -1,7 +1,10 @@
 <?php
 
+use App\Http\Controllers\Admin\AdminActivityController;
 use App\Http\Controllers\Admin\AdminArticleController;
+use App\Http\Controllers\Admin\AdminAuditLogController;
 use App\Http\Controllers\Admin\AdminForumModerationController;
+use App\Http\Controllers\Admin\AdminReportController;
 use App\Http\Controllers\Admin\CounsellorVerificationController;
 use App\Http\Controllers\Admin\RoleManagementController;
 use App\Http\Controllers\AdminQuestionnaireController;
@@ -66,10 +69,10 @@ Route::middleware('guest')->group(function () {
 // Counselling Request Wizard (Consent + Schedule unified) & Counsellor Review Dashboard
 Route::get('/counselling', [CounsellingController::class, 'create'])->name('counselling.index');
 Route::get('/counselling/request', [CounsellingController::class, 'create'])->name('counselling.request');
-Route::post('/counselling/request', [CounsellingController::class, 'store'])->name('counselling.store');
-Route::delete('/counselling/{counsellingRequest}', [CounsellingController::class, 'cancel'])->name('counselling.cancel');
-Route::get('/counsellor/dashboard', [CounsellorController::class, 'index'])->name('counsellor.dashboard');
-Route::patch('/counsellor/requests/{id}/status', [CounsellorController::class, 'updateStatus'])->name('counsellor.updateStatus');
+Route::post('/counselling/request', [CounsellingController::class, 'store'])->middleware('audit.access')->name('counselling.store');
+Route::delete('/counselling/{counsellingRequest}', [CounsellingController::class, 'cancel'])->middleware('audit.access')->name('counselling.cancel');
+Route::get('/counsellor/dashboard', [CounsellorController::class, 'index'])->middleware('audit.access')->name('counsellor.dashboard');
+Route::patch('/counsellor/requests/{id}/status', [CounsellorController::class, 'updateStatus'])->middleware('audit.access')->name('counsellor.updateStatus');
 
 // Informed Consent Management - Student (PBI #6) & Admin (PBI #7)
 Route::get('/informed-consent', [InformedConsentController::class, 'show'])->name('consent.show');
@@ -77,9 +80,9 @@ Route::post('/informed-consent', [InformedConsentController::class, 'store'])->n
 Route::post('/counselling/request/consent', [InformedConsentController::class, 'store'])->name('counselling.request.consent.store');
 Route::patch('/informed-consent/withdraw', [InformedConsentController::class, 'withdraw'])->name('consent.withdraw');
 
-Route::get('/admin/consents', [InformedConsentController::class, 'index'])->name('admin.consents.index');
-Route::patch('/admin/consents/{informedConsent}', [InformedConsentController::class, 'update'])->name('admin.consents.update');
-Route::patch('/admin/consents/{informedConsent}/revoke', [InformedConsentController::class, 'revoke'])->name('admin.consents.revoke');
+Route::get('/admin/consents', [InformedConsentController::class, 'index'])->middleware('audit.access')->name('admin.consents.index');
+Route::patch('/admin/consents/{informedConsent}', [InformedConsentController::class, 'update'])->middleware('audit.access')->name('admin.consents.update');
+Route::patch('/admin/consents/{informedConsent}/revoke', [InformedConsentController::class, 'revoke'])->middleware('audit.access')->name('admin.consents.revoke');
 
 // Role-Based Portal Dashboard (PG-01 Student, PG-05 Counsellor, PG-06 Admin)
 Route::get('/dashboard', [CounsellorPortalController::class, 'dashboard'])
@@ -87,11 +90,17 @@ Route::get('/dashboard', [CounsellorPortalController::class, 'dashboard'])
     ->name('dashboard');
 
 // Administrator Role Management & Counsellor Verification Routes (Protected by role:admin)
-Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'audit.access', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/users', [RoleManagementController::class, 'index'])->name('users.index');
     Route::patch('/users/{user}/role', [RoleManagementController::class, 'updateRole'])->name('users.update-role');
 
     Route::get('/dashboard', [CounsellorVerificationController::class, 'index'])->name('dashboard');
+    Route::get('/activity', [AdminActivityController::class, 'index'])->name('activity.index');
+    Route::get('/reports', [AdminReportController::class, 'index'])->name('reports.index');
+    Route::get('/reports/export/pdf', [AdminReportController::class, 'exportPdf'])->name('reports.pdf');
+    Route::get('/reports/export/csv', [AdminReportController::class, 'exportCsv'])->name('reports.csv');
+    Route::get('/audit-logs', [AdminAuditLogController::class, 'index'])->name('audit-logs.index');
+    Route::get('/audit-logs/export/csv', [AdminAuditLogController::class, 'exportCsv'])->name('audit-logs.csv');
     Route::get('/counsellors', [CounsellorVerificationController::class, 'index'])->name('counsellors.index');
     Route::get('/counsellors/{user}/certificate', [CounsellorVerificationController::class, 'certificate'])->name('counsellors.certificate');
     Route::post('/counsellors/{user}/approve', [CounsellorVerificationController::class, 'approve'])->name('counsellors.approve');
@@ -104,7 +113,7 @@ Route::get('/counsellor/verification', [AuthController::class, 'counsellorVerifi
     ->name('counsellor.verification');
 
 // Counsellor Portal Routes (Protected by role:counsellor & verified status)
-Route::middleware(['auth', 'role:counsellor', 'counsellor.verified'])->prefix('counsellor')->name('counsellor.')->group(function () {
+Route::middleware(['auth', 'audit.access', 'role:counsellor', 'counsellor.verified'])->prefix('counsellor')->name('counsellor.')->group(function () {
     Route::get('/workspace', [CounsellorPortalController::class, 'workspace'])->name('workspace');
     Route::get('/requests', [CounsellorPortalController::class, 'requests'])->name('requests');
     Route::patch('/requests/{counsellingRequest}', [CounsellorPortalController::class, 'updateRequest'])->name('requests.update');

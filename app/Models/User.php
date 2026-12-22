@@ -63,9 +63,9 @@ class User extends Authenticatable
     }
 
     /**
-     * Synchronize the string 'role' column and foreign key 'role_id' before saving.
+     * Synchronize the 'role' string column and 'role_id' foreign key when saving.
      */
-    private function syncRoleAttributes(): void
+    protected function syncRoleAttributes(): void
     {
         if (! Schema::hasTable('roles')) {
             return;
@@ -78,7 +78,7 @@ class User extends Authenticatable
         }
 
         if (! empty($this->attributes['role']) && empty($this->role_id)) {
-            $this->syncRoleIdFromString();
+            $this->syncRoleIdFromString($this->attributes['role']);
 
             return;
         }
@@ -89,12 +89,11 @@ class User extends Authenticatable
     }
 
     /**
-     * Sync the string 'role' column when 'role_id' was explicitly changed.
+     * Update the 'role' string attribute from the assigned role_id.
      */
-    private function syncRoleStringFromId(): void
+    protected function syncRoleStringFromId(): void
     {
         $roleModel = Role::find($this->role_id);
-
         if (! $roleModel) {
             return;
         }
@@ -103,29 +102,23 @@ class User extends Authenticatable
     }
 
     /**
-     * Sync 'role_id' when only the string 'role' attribute was provided.
+     * Resolve or create the matching Role record from a raw role string.
      */
-    private function syncRoleIdFromString(): void
+    protected function syncRoleIdFromString(string $rawRole): void
     {
-        $rawRole = $this->attributes['role'];
         $slugCandidates = $rawRole === 'student' ? ['user', 'student'] : [$rawRole];
-        $roleModel = Role::whereIn('slug', $slugCandidates)->first();
+        $defaultSlug = $rawRole === 'student' ? 'user' : $rawRole;
 
-        if (! $roleModel) {
-            $defaultSlug = $rawRole === 'student' ? 'user' : $rawRole;
-            $roleModel = Role::firstOrCreate(
-                ['slug' => $defaultSlug],
-                ['name' => ucfirst($rawRole)]
-            );
-        }
+        $roleModel = Role::whereIn('slug', $slugCandidates)->first()
+            ?? Role::firstOrCreate(['slug' => $defaultSlug], ['name' => ucfirst($rawRole)]);
 
         $this->role_id = $roleModel->id;
     }
 
     /**
-     * Default new users without role/role_id to Student.
+     * Default newly created users without a role or role_id to the Student role.
      */
-    private function assignDefaultStudentRole(): void
+    protected function assignDefaultStudentRole(): void
     {
         $this->attributes['role'] = 'student';
         $roleModel = Role::whereIn('slug', ['user', 'student'])->first();

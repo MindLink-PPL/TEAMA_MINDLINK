@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Counsellor;
 use App\Models\CounsellingRequest;
 use App\Models\InformedConsent;
+use App\Services\ConcernSeverityService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -24,12 +25,15 @@ class CounsellingController extends Controller
             ->latest()
             ->get();
 
+        $severityIndicators = ConcernSeverityService::clientIndicators();
+
         return view('counselling.request', compact(
             'counsellors',
             'bookedSlots',
             'initialStep',
             'isAppointmentManager',
-            'appointments'
+            'appointments',
+            'severityIndicators'
         ));
     }
 
@@ -50,11 +54,12 @@ class CounsellingController extends Controller
         return back()->with('success', 'Counselling request has been cancelled.');
     }
 
-    public function store(Request $request)
+    public function store(Request $request, ConcernSeverityService $severityService)
     {
         $validated = $request->validate([
             'concern' => 'required|string|min:10|max:1000',
             'goals' => 'nullable|string|max:500',
+            'student_urgency' => 'nullable|in:auto,normal,moderate,urgent',
             'consent_agreed' => 'accepted',
             'counsellor_id' => 'required|exists:counsellors,counsellor_id',
             'appointment_date' => 'required|date|after_or_equal:today',
@@ -65,6 +70,7 @@ class CounsellingController extends Controller
             'concern.min' => 'Your concern description must be at least 10 characters.',
             'concern.max' => 'Your concern description cannot exceed 1000 characters.',
             'goals.max' => 'Your goals cannot exceed 500 characters.',
+            'student_urgency.in' => 'Please select a valid condition urgency option.',
             'consent_agreed.accepted' => 'You must accept the Informed Consent Agreement (UU PDP) to proceed.',
             'counsellor_id.exists' => 'The selected counsellor does not exist.',
             'appointment_date.after_or_equal' => 'Appointment date cannot be in the past.',
@@ -101,6 +107,12 @@ class CounsellingController extends Controller
             ]
         );
 
+        $assessment = $severityService->assess(
+            $validated['concern'],
+            $validated['goals'] ?? null,
+            $validated['student_urgency'] ?? 'auto'
+        );
+
         CounsellingRequest::create([
             'user_id' => $userId,
             'student_id' => $userId,
@@ -113,11 +125,22 @@ class CounsellingController extends Controller
             'appointment_time' => $validated['appointment_time'],
             'appointment_mode' => $validated['appointment_mode'],
             'status' => 'Under Review',
-            'priority' => 'Scheduled',
+            'priority' => $assessment['priority'],
+            'severity_level' => $assessment['severity_level'],
+            'urgency_flag' => $assessment['urgency_flag'],
+            'flag_reason' => $assessment['flag_reason'],
+            'student_urgency' => $validated['student_urgency'] ?? 'auto',
+            'follow_up_due' => $assessment['follow_up_due'],
             'submitted_label' => Str::limit($validated['concern'], 40) . ' • appointment ' . $validated['appointment_time'],
         ]);
 
+        $successMessage = $assessment['urgency_flag']
+            ? 'Counselling request successfully sent! Your condition has been flagged for priority counsellor attention.'
+            : 'Counselling request successfully sent!';
+
         return redirect()->route('counselling.request')
-            ->with('success', 'Counselling request successfully sent!');
+            ->with('success', $successMessage)
+            ->with('urgency_flagged', $assessment['urgency_flag'])
+            ->with('severity_level', $assessment['severity_level']);
     }
 }
