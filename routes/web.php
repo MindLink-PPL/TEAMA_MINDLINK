@@ -18,6 +18,10 @@ use App\Http\Controllers\InformedConsentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QuestionnaireController;
 use App\Http\Controllers\StudentFeedbackController;
+use App\Http\Controllers\Api\ArticleApiController;
+use App\Http\Controllers\Counsellor\ReferralController as CounsellorReferralController;
+use App\Http\Controllers\Student\ReferralController as StudentReferralController;
+use App\Http\Controllers\Admin\ExternalProfessionalController;
 use Illuminate\Support\Facades\Route;
 
 // Landing Page
@@ -123,6 +127,9 @@ Route::middleware(['auth', 'role:counsellor', 'counsellor.verified'])->prefix('c
     Route::put('/follow-ups/{followUp}/feedback', [CounsellorFollowUpController::class, 'updateFeedback'])->name('follow-ups.feedback.update');
     Route::post('/availability', [AppointmentController::class, 'storeAvailability'])->name('availability.store');
     Route::delete('/availability/{availability}', [AppointmentController::class, 'destroyAvailability'])->name('availability.destroy');
+    // Counsellor Referral Creation (FR-15 / PBI #39)
+    Route::get('/students/{student}/referrals', [CounsellorReferralController::class, 'create'])->name('referrals.create');
+    Route::post('/students/{student}/referrals', [CounsellorReferralController::class, 'store'])->name('referrals.store');
 });
 
 // Student Role-Protected Routes (Protected by role:student)
@@ -135,6 +142,8 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::get('/feedback', [StudentFeedbackController::class, 'index'])->name('feedback.index');
     Route::get('/feedback/{followUp}', [StudentFeedbackController::class, 'show'])->name('feedback.show');
     Route::patch('/feedback/{followUp}/review', [StudentFeedbackController::class, 'markReviewed'])->name('feedback.review');
+    // Student Referral View (FR-15 / PBI #40)
+    Route::get('/referrals', [StudentReferralController::class, 'index'])->name('student.referrals.index');
 });
 
 // Student Appointment Scheduling APIs
@@ -148,6 +157,11 @@ Route::middleware(['auth', 'role:student'])
         Route::put('/appointments/{appointment}', [AppointmentController::class, 'update']);
         Route::delete('/appointments/{appointment}', [AppointmentController::class, 'destroy']);
     });
+
+// Mental Health Articles API (PBI #45)
+Route::prefix('api')->group(function () {
+    Route::get('/articles', [ArticleApiController::class, 'index'])->name('api.articles.index');
+});
 
 // User Profile Routes
 Route::middleware('auth')->group(function () {
@@ -189,5 +203,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin/forum')->name('admin.fo
     Route::patch('/comments/{comment}/moderate', [AdminForumModerationController::class, 'moderateComment'])->name('comments.moderate');
     Route::patch('/reports/{report}/dismiss', [AdminForumModerationController::class, 'dismissReport'])->name('reports.dismiss');
 });
+
+// External Professional Directory (FR-15 / PBI #41)
+    Route::get('/professionals', [ExternalProfessionalController::class, 'index'])->name('professionals.index');
+    Route::post('/professionals', [ExternalProfessionalController::class, 'store'])->name('professionals.store');
+    Route::put('/professionals/{professional}', [ExternalProfessionalController::class, 'update'])->name('professionals.update');
 
 require __DIR__.'/auth.php';

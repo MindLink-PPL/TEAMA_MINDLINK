@@ -1,98 +1,103 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex items-center gap-3">
-            <h1 class="text-xl sm:text-2xl font-bold text-[#0f2a4a] tracking-tight">
-                Mental Health Literacy
-            </h1>
-            <a href="{{ route('articles.saved') }}" class="bg-white hover:bg-slate-100 text-slate-700 px-3.5 py-1 rounded-full text-xs font-semibold shadow-2xs border border-slate-200 transition">
-                Saved ({{ count($savedArticleIds) }})
-            </a>
-        </div>
+        <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+            Learn About Mental Health
+        </h1>
     </x-slot>
 
-    <div class="space-y-6">
-        @if(session('status'))
-            <div class="bg-[#e6f5f0] border border-[#cdece2] text-[#0f766e] px-5 py-3.5 rounded-xl text-sm font-medium shadow-2xs">
-                {{ session('status') }}
-            </div>
-        @endif
-
+    <div class="space-y-6" x-data="{
+        articles: [],
+        topics: [],
+        search: '',
+        topic: '',
+        loading: true,
+        selected: null,
+        async fetchArticles() {
+            this.loading = true;
+            const params = new URLSearchParams();
+            if (this.search.trim()) params.set('search', this.search.trim());
+            if (this.topic) params.set('topic', this.topic);
+            const res = await fetch('/api/articles?' + params.toString());
+            const data = await res.json();
+            this.articles = data.articles || [];
+            this.topics = data.topics || [];
+            this.loading = false;
+        }
+    }" x-init="fetchArticles()">
         <div>
-            <h2 class="text-xl font-bold text-[#0f2a4a]">Find clear, practical information</h2>
-            <p class="text-sm text-slate-500 mt-1">Articles are educational and do not replace professional assessment.</p>
+            <h2 class="text-2xl font-bold text-[#0f2a4a] tracking-tight">Mental Health Literacy</h2>
+            <p class="text-sm text-slate-500 mt-1">Read published articles reviewed by authorised staff.</p>
         </div>
 
-        <form action="{{ route('articles.index') }}" method="GET" class="flex flex-col sm:flex-row gap-3">
-            @if(request('category'))
-                <input type="hidden" name="category" value="{{ request('category') }}">
-            @endif
-            @if(request('topic'))
-                <input type="hidden" name="topic" value="{{ request('topic') }}">
-            @endif
-            <input type="text" name="search" value="{{ request('search') }}"
-                   placeholder="Search articles, topics, or keywords"
-                   class="flex-1 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 shadow-2xs focus:outline-none focus:ring-2 focus:ring-[#1c9c8c]">
-            <button type="submit" class="bg-[#1c9c8c] hover:bg-[#157a6e] text-white font-semibold px-7 py-3 rounded-xl text-sm shadow-2xs transition">
+        <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col sm:flex-row gap-3">
+            <input
+                type="text"
+                x-model="search"
+                @keyup.enter="fetchArticles()"
+                dusk="article-search-input"
+                placeholder="Search by title or keyword..."
+                class="flex-1 rounded-xl border border-slate-200 bg-[#f8fafc] px-4 py-2.5 text-sm"
+            >
+            <select
+                x-model="topic"
+                @change="fetchArticles()"
+                dusk="article-topic-select"
+                class="rounded-xl border border-slate-200 bg-[#f8fafc] px-4 py-2.5 text-sm"
+            >
+                <option value="">All Topics</option>
+                <template x-for="t in topics" :key="t">
+                    <option :value="t" x-text="t"></option>
+                </template>
+            </select>
+            <button
+                type="button"
+                dusk="article-search-btn"
+                @click="fetchArticles()"
+                class="px-5 py-2.5 rounded-xl bg-[#1c9c8c] hover:bg-[#157a6e] text-white text-xs font-bold cursor-pointer"
+            >
                 Search
             </button>
-        </form>
-
-        <div class="flex flex-wrap gap-2">
-            <a href="{{ route('articles.index', ['search' => request('search')]) }}"
-               class="px-4 py-1.5 rounded-full text-xs font-semibold transition {{ !request('category') && !request('topic') ? 'bg-[#0f2a4a] text-white' : 'bg-[#e6f5f0] text-[#1c9c8c] hover:bg-[#d0ede3]' }}">
-                All topics
-            </a>
-            @foreach($categories as $category)
-                <a href="{{ route('articles.index', ['category' => $category->id, 'search' => request('search')]) }}"
-                   class="px-4 py-1.5 rounded-full text-xs font-semibold transition {{ request('category') == $category->id || strcasecmp((string) request('topic'), $category->category_name) === 0 ? 'bg-[#0f2a4a] text-white' : 'bg-[#e6f5f0] text-[#1c9c8c] hover:bg-[#d0ede3]' }}">
-                    {{ $category->category_name }}
-                </a>
-            @endforeach
         </div>
 
-        @if($articles->isEmpty())
-            <div class="bg-white rounded-2xl border border-slate-200/90 p-10 text-center space-y-3">
-                <p class="text-base font-bold text-[#0f2a4a]">No articles found</p>
-                <p class="text-xs text-slate-500">Try clearing your search keyword or topic filter.</p>
-                <a href="{{ route('articles.index') }}" class="inline-block mt-2 text-xs font-semibold text-[#1c9c8c] hover:underline">Clear filters</a>
+        <template x-if="!loading && articles.length === 0">
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-10 text-center shadow-2xs">
+                <h3 class="text-base font-bold text-[#0f2a4a]">No articles are available</h3>
+                <p class="text-sm text-slate-500 mt-1">Try a different keyword or topic filter.</p>
             </div>
-        @else
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                @foreach($articles as $article)
-                    @php
-                        $isSaved = in_array($article->id, $savedArticleIds);
-                        $readMinutes = max(1, ceil(str_word_count(strip_tags($article->content)) / 200));
-                    @endphp
-                    <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-5 flex flex-col justify-between space-y-4">
-                        <div class="space-y-3">
-                            <div class="h-28 rounded-xl bg-[#e6f5f0] flex items-center justify-center">
-                                <span class="w-11 h-11 rounded-full bg-[#1c9c8c] text-white font-bold flex items-center justify-center text-base">
-                                    {{ strtoupper(substr($article->category->category_name ?? 'A', 0, 1)) }}
-                                </span>
-                            </div>
-                            <p class="text-[11px] font-bold uppercase tracking-wider text-[#1c9c8c]">
-                                {{ $article->category->category_name ?? 'General' }}
-                            </p>
-                            <h4 class="text-base font-bold text-[#0f2a4a] leading-snug">{{ $article->title }}</h4>
-                            <p class="text-xs text-slate-500 leading-relaxed">{{ Str::limit(strip_tags($article->content), 120) }}</p>
-                        </div>
-                        <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
-                            <span class="text-slate-400">{{ $readMinutes }} min read</span>
-                            <div class="flex items-center space-x-3">
-                                <form action="{{ route('articles.toggleSave', $article) }}" method="POST">
-                                    @csrf
-                                    <button type="submit" class="font-semibold {{ $isSaved ? 'text-amber-600' : 'text-slate-500 hover:text-[#1c9c8c]' }}">
-                                        {{ $isSaved ? 'Saved ★' : 'Save ☆' }}
-                                    </button>
-                                </form>
-                                <a href="{{ route('articles.show', $article) }}" dusk="read-article-{{ $article->id }}" class="font-semibold text-[#1c9c8c] hover:underline">
-                                    Read article &gt;
-                                </a>
-                            </div>
-                        </div>
+        </template>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" x-show="!loading && articles.length > 0">
+            <template x-for="article in articles" :key="article.id">
+                <div
+                    @click="selected = article"
+                    class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs hover:border-[#f58a42] transition cursor-pointer flex flex-col justify-between"
+                >
+                    <div>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#fff3e6] text-[#f58a42]" x-text="article.topic"></span>
+                        <h3 class="text-base font-bold text-[#0f2a4a] mt-3" x-text="article.title"></h3>
+                        <p class="text-xs text-slate-500 mt-2 line-clamp-3" x-text="article.content"></p>
                     </div>
-                @endforeach
+                    <span class="text-xs font-bold text-[#f58a42] mt-4">Read article &rarr;</span>
+                </div>
+            </template>
+        </div>
+
+        <div x-show="selected" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+            <div @click.away="selected = null" class="bg-white rounded-3xl border border-slate-200 max-w-2xl w-full p-6 shadow-2xl space-y-4 max-h-[85vh] overflow-y-auto">
+                <div class="flex justify-between items-start border-b border-slate-100 pb-3">
+                    <div>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#fff3e6] text-[#f58a42]" x-text="selected?.topic"></span>
+                        <h3 class="text-xl font-bold text-[#0f2a4a] mt-2" x-text="selected?.title"></h3>
+                    </div>
+                    <button type="button" @click="selected = null" class="text-slate-400 hover:text-slate-600 text-xl font-bold">&times;</button>
+                </div>
+                <p class="text-sm text-slate-700 leading-relaxed whitespace-pre-line" x-text="selected?.content"></p>
+                <template x-if="selected?.source">
+                    <p class="text-xs text-slate-400 pt-2 border-t border-slate-100">
+                        Source: <a :href="selected.source" target="_blank" class="underline hover:text-[#1c9c8c]" x-text="selected.source"></a>
+                    </p>
+                </template>
             </div>
-        @endif
+        </div>
     </div>
 </x-app-layout>
