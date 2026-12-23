@@ -154,6 +154,16 @@
                         <span>Audit Logs</span>
                     </a>
 
+                    <a
+                        href="{{ route('professionals.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('professionals.*') ? 'bg-[#1b3d66] text-white shadow-sm' : 'text-slate-300 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold {{ request()->routeIs('professionals.*') ? 'bg-[#14b8a6] text-white' : 'bg-[#1c4068] text-teal-300' }}">
+                            E
+                        </div>
+                        <span>External Professionals</span>
+                    </a>
+
                 @elseif ($isCounsellor)
                     <!-- Counsellor Navigation (Matching PG-05) -->
                     <a

@@ -12,7 +12,8 @@ class AdminArticleController extends Controller
     public function index()
     {
         $articles = Article::with('category')->latest()->get();
-        return view('admin.articles.index', compact('articles'));
+        $categories = ArticleCategory::all();
+        return view('admin.articles.index', compact('articles', 'categories'));
     }
 
     public function create()

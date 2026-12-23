@@ -11,7 +11,7 @@ class ExternalProfessionalController extends Controller
     public function index()
     {
         $professionals = ExternalProfessional::latest()->get();
-        return view('admin.professionals.index', compact('professionals'));
+        return view('professionals.index', compact('professionals'));
     }
 
     public function store(Request $request)
@@ -30,7 +30,7 @@ class ExternalProfessionalController extends Controller
 
         ExternalProfessional::create($validated);
 
-        return redirect()->route('admin.professionals.index')
+        return redirect()->route('professionals.index')
             ->with('success', 'External professional added to the directory.');
     }
 
@@ -50,7 +50,7 @@ class ExternalProfessionalController extends Controller
 
         $professional->update($validated);
 
-        return redirect()->route('admin.professionals.index')
+        return redirect()->route('professionals.index')
             ->with('success', 'Professional information updated successfully.');
     }
 }

@@ -38,7 +38,7 @@
         <!-- Add Professional Form -->
         <div x-show="showAdd" x-cloak class="bg-white rounded-2xl border border-slate-200/90 p-6 shadow-2xs">
             <h3 class="text-base font-bold text-[#0f2a4a] mb-4">Add External Professional</h3>
-            <form method="POST" action="{{ route('admin.professionals.store') }}" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <form method="POST" action="{{ route('professionals.store') }}" class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 @csrf
                 <div>
                     <label class="block text-xs font-semibold text-slate-600 mb-1.5">Full Name</label>
@@ -71,7 +71,7 @@
         <div x-show="editing" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
             <div @click.away="editing = null" class="bg-white rounded-3xl border border-slate-200 max-w-lg w-full p-6 shadow-2xl space-y-4">
                 <h3 class="text-lg font-bold text-[#0f2a4a]">Edit Professional Information</h3>
-                <form :action="'/admin/professionals/' + editing?.id" method="POST" class="space-y-3">
+                <form :action="'/professionals/' + editing?.id" method="POST" class="space-y-3">
                     @csrf
                     @method('PUT')
                     <div>
