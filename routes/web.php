@@ -19,6 +19,7 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QuestionnaireController;
 use App\Http\Controllers\StudentFeedbackController;
 use App\Http\Controllers\Api\ArticleApiController;
+use App\Http\Controllers\Counsellor\ReferralController as CounsellorReferralController;
 use Illuminate\Support\Facades\Route;
 
 // Landing Page
@@ -124,6 +125,9 @@ Route::middleware(['auth', 'role:counsellor', 'counsellor.verified'])->prefix('c
     Route::put('/follow-ups/{followUp}/feedback', [CounsellorFollowUpController::class, 'updateFeedback'])->name('follow-ups.feedback.update');
     Route::post('/availability', [AppointmentController::class, 'storeAvailability'])->name('availability.store');
     Route::delete('/availability/{availability}', [AppointmentController::class, 'destroyAvailability'])->name('availability.destroy');
+    // Counsellor Referral Creation (FR-15 / PBI #39)
+    Route::get('/students/{student}/referrals', [CounsellorReferralController::class, 'create'])->name('referrals.create');
+    Route::post('/students/{student}/referrals', [CounsellorReferralController::class, 'store'])->name('referrals.store');
 });
 
 // Student Role-Protected Routes (Protected by role:student)
