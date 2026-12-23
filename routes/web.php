@@ -18,6 +18,7 @@ use App\Http\Controllers\InformedConsentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QuestionnaireController;
 use App\Http\Controllers\StudentFeedbackController;
+use App\Http\Controllers\Api\ArticleApiController;
 use Illuminate\Support\Facades\Route;
 
 // Landing Page
@@ -148,6 +149,11 @@ Route::middleware(['auth', 'role:student'])
         Route::put('/appointments/{appointment}', [AppointmentController::class, 'update']);
         Route::delete('/appointments/{appointment}', [AppointmentController::class, 'destroy']);
     });
+
+// Mental Health Articles API (PBI #45)
+Route::prefix('api')->group(function () {
+    Route::get('/articles', [ArticleApiController::class, 'index'])->name('api.articles.index');
+});
 
 // User Profile Routes
 Route::middleware('auth')->group(function () {
