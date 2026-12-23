@@ -19,14 +19,15 @@ class DataAccessAuditService
         string $resourceType,
         ?string $resourceRef = null,
         string $outcome = 'allowed',
-        ?string $contextSummary = null
+        ?string $contextSummary = null,
+        ?User $fallbackActor = null
     ): ?DataAccessAuditLog {
         if (! Schema::hasTable('data_access_audit_logs')) {
             return null;
         }
 
         /** @var User|null $actor */
-        $actor = $request->user();
+        $actor = $request->user() ?? $fallbackActor;
         $actorRole = $actor ? $actor->role_string : 'guest';
         $actorLabel = $actor
             ? ucfirst($actorRole) . ' • ' . Str::limit((string) $actor->name, 60)

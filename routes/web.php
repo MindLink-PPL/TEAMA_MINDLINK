@@ -34,7 +34,7 @@ Route::get('/', function () {
 });
 
 // Student Wellbeing Self Check-in CRUD Routes (PBI #15, #16, #17)
-Route::prefix('wellbeing')->name('quiz.')->group(function () {
+Route::middleware(['auth', 'role:student'])->prefix('wellbeing')->name('quiz.')->group(function () {
     Route::get('/', [QuestionnaireController::class, 'index'])->name('index');
     Route::get('/history', [QuestionnaireController::class, 'history'])->name('history');
     Route::get('/results/{id}', [QuestionnaireController::class, 'result'])->name('result');
@@ -43,7 +43,7 @@ Route::prefix('wellbeing')->name('quiz.')->group(function () {
 });
 
 // Admin Wellbeing Questionnaire CRUD Routes
-Route::prefix('admin/wellbeing')->name('admin.quiz.')->group(function () {
+Route::middleware(['auth', 'role:admin'])->prefix('admin/wellbeing')->name('admin.quiz.')->group(function () {
     Route::get('/', [AdminQuestionnaireController::class, 'index'])->name('index');
     Route::get('/create', [AdminQuestionnaireController::class, 'create'])->name('create');
     Route::post('/', [AdminQuestionnaireController::class, 'store'])->name('store');
@@ -54,12 +54,14 @@ Route::prefix('admin/wellbeing')->name('admin.quiz.')->group(function () {
 });
 
 // Mental Health Literacy (Article Reader - PBI #21, #22, #23)
-Route::get('/learn', [ArticleController::class, 'index'])->name('articles.index');
-Route::get('/learn/saved', [ArticleController::class, 'saved'])->name('articles.saved');
-Route::get('/learn/{article}', [ArticleController::class, 'show'])->name('articles.show');
-Route::post('/learn/{article}/save', [ArticleController::class, 'toggleSave'])->name('articles.toggleSave');
+Route::middleware(['auth', 'role:student'])->group(function () {
+    Route::get('/learn', [ArticleController::class, 'index'])->name('articles.index');
+    Route::get('/learn/saved', [ArticleController::class, 'saved'])->name('articles.saved');
+    Route::get('/learn/{article}', [ArticleController::class, 'show'])->name('articles.show');
+    Route::post('/learn/{article}/save', [ArticleController::class, 'toggleSave'])->name('articles.toggleSave');
+});
 
-Route::prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::resource('articles', AdminArticleController::class)->except(['show']);
 });
 
@@ -72,22 +74,30 @@ Route::middleware('guest')->group(function () {
 });
 
 // Counselling Request Wizard (Consent + Schedule unified) & Counsellor Review Dashboard
-Route::get('/counselling', [CounsellingController::class, 'create'])->name('counselling.index');
-Route::get('/counselling/request', [CounsellingController::class, 'create'])->name('counselling.request');
-Route::post('/counselling/request', [CounsellingController::class, 'store'])->middleware('audit.access')->name('counselling.store');
-Route::delete('/counselling/{counsellingRequest}', [CounsellingController::class, 'cancel'])->middleware('audit.access')->name('counselling.cancel');
-Route::get('/counsellor/dashboard', [CounsellorController::class, 'index'])->middleware('audit.access')->name('counsellor.dashboard');
-Route::patch('/counsellor/requests/{id}/status', [CounsellorController::class, 'updateStatus'])->middleware('audit.access')->name('counsellor.updateStatus');
+Route::middleware(['auth', 'role:student'])->group(function () {
+    Route::get('/counselling', [CounsellingController::class, 'create'])->name('counselling.index');
+    Route::get('/counselling/request', [CounsellingController::class, 'create'])->name('counselling.request');
+    Route::post('/counselling/request', [CounsellingController::class, 'store'])->middleware('audit.access')->name('counselling.store');
+    Route::delete('/counselling/{counsellingRequest}', [CounsellingController::class, 'cancel'])->middleware('audit.access')->name('counselling.cancel');
 
-// Informed Consent Management - Student (PBI #6) & Admin (PBI #7)
-Route::get('/informed-consent', [InformedConsentController::class, 'show'])->name('consent.show');
-Route::post('/informed-consent', [InformedConsentController::class, 'store'])->name('consent.store');
-Route::post('/counselling/request/consent', [InformedConsentController::class, 'store'])->name('counselling.request.consent.store');
-Route::patch('/informed-consent/withdraw', [InformedConsentController::class, 'withdraw'])->name('consent.withdraw');
+    // Informed Consent Management - Student (PBI #6)
+    Route::get('/informed-consent', [InformedConsentController::class, 'show'])->name('consent.show');
+    Route::post('/informed-consent', [InformedConsentController::class, 'store'])->name('consent.store');
+    Route::post('/counselling/request/consent', [InformedConsentController::class, 'store'])->name('counselling.request.consent.store');
+    Route::patch('/informed-consent/withdraw', [InformedConsentController::class, 'withdraw'])->name('consent.withdraw');
+});
 
-Route::get('/admin/consents', [InformedConsentController::class, 'index'])->middleware('audit.access')->name('admin.consents.index');
-Route::patch('/admin/consents/{informedConsent}', [InformedConsentController::class, 'update'])->middleware('audit.access')->name('admin.consents.update');
-Route::patch('/admin/consents/{informedConsent}/revoke', [InformedConsentController::class, 'revoke'])->middleware('audit.access')->name('admin.consents.revoke');
+Route::middleware(['auth', 'role:counsellor', 'counsellor.verified'])->group(function () {
+    Route::get('/counsellor/dashboard', [CounsellorController::class, 'index'])->middleware('audit.access')->name('counsellor.dashboard');
+    Route::patch('/counsellor/requests/{id}/status', [CounsellorController::class, 'updateStatus'])->middleware('audit.access')->name('counsellor.updateStatus');
+});
+
+// Informed Consent Management - Admin (PBI #7)
+Route::middleware(['auth', 'role:admin'])->group(function () {
+    Route::get('/admin/consents', [InformedConsentController::class, 'index'])->middleware('audit.access')->name('admin.consents.index');
+    Route::patch('/admin/consents/{informedConsent}', [InformedConsentController::class, 'update'])->middleware('audit.access')->name('admin.consents.update');
+    Route::patch('/admin/consents/{informedConsent}/revoke', [InformedConsentController::class, 'revoke'])->middleware('audit.access')->name('admin.consents.revoke');
+});
 
 // Role-Based Portal Dashboard (PG-01 Student, PG-05 Counsellor, PG-06 Admin)
 Route::get('/dashboard', [CounsellorPortalController::class, 'dashboard'])
@@ -222,8 +232,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin/forum')->name('admin.fo
 });
 
 // External Professional Directory (FR-15 / PBI #41)
+Route::middleware(['auth', 'role:admin'])->group(function () {
     Route::get('/professionals', [ExternalProfessionalController::class, 'index'])->name('professionals.index');
     Route::post('/professionals', [ExternalProfessionalController::class, 'store'])->name('professionals.store');
     Route::put('/professionals/{professional}', [ExternalProfessionalController::class, 'update'])->name('professionals.update');
+});
 
 require __DIR__.'/auth.php';

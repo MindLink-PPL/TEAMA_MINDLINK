@@ -226,6 +226,30 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        User::updateOrCreate(
+            ['email' => 'budi@mindlink.com'],
+            [
+                'name' => 'Dr. Budi',
+                'password' => Hash::make('password'),
+                'role' => 'counsellor',
+                'role_id' => $counsellorRole->id,
+                'verification_status' => 'verified',
+                'email_verified_at' => now(),
+            ]
+        );
+
+        User::updateOrCreate(
+            ['email' => 'siti@mindlink.com'],
+            [
+                'name' => 'Siti Rahma, M.Psi.',
+                'password' => Hash::make('password'),
+                'role' => 'counsellor',
+                'role_id' => $counsellorRole->id,
+                'verification_status' => 'verified',
+                'email_verified_at' => now(),
+            ]
+        );
+
         $student1 = User::updateOrCreate(
             ['email' => 'student@mindlink.com'],
             [
