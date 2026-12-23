@@ -138,6 +138,7 @@ Route::middleware(['auth', 'audit.access', 'role:counsellor', 'counsellor.verifi
     Route::post('/availability', [AppointmentController::class, 'storeAvailability'])->name('availability.store');
     Route::delete('/availability/{availability}', [AppointmentController::class, 'destroyAvailability'])->name('availability.destroy');
     // Counsellor Referral Creation (FR-15 / PBI #39)
+    Route::get('/referrals', [CounsellorReferralController::class, 'index'])->name('referrals.index');
     Route::get('/students/{student}/referrals', [CounsellorReferralController::class, 'create'])->name('referrals.create');
     Route::post('/students/{student}/referrals', [CounsellorReferralController::class, 'store'])->name('referrals.store');
 });
@@ -153,7 +154,7 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::get('/feedback/{followUp}', [StudentFeedbackController::class, 'show'])->name('feedback.show');
     Route::patch('/feedback/{followUp}/review', [StudentFeedbackController::class, 'markReviewed'])->name('feedback.review');
     // Student Referral View (FR-15 / PBI #40)
-    Route::get('/referrals', [StudentReferralController::class, 'index'])->name('student.referrals.index');
+    Route::get('/referrals', [StudentReferralController::class, 'index'])->name('referrals.index');
 });
 
 // Student Appointment Scheduling APIs

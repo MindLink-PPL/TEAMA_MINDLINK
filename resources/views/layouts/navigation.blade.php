@@ -216,6 +216,16 @@
                         <span>Follow-ups</span>
                     </a>
 
+                    <a
+                        href="{{ route('counsellor.referrals.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('counsellor.referrals.*') ? 'bg-[#214b6e] text-white shadow-sm' : 'text-slate-200 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-[#1c9c8c] text-white">
+                            RF
+                        </div>
+                        <span>Referrals</span>
+                    </a>
+
                 @else
                     <!-- Student Navigation (Unified Portal: PG-01 / PG-02 / PG-03 / PG-04) -->
                     <a
@@ -276,6 +286,16 @@
                             F
                         </div>
                         <span>Forum</span>
+                    </a>
+
+                    <a
+                        href="{{ route('student.referrals.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('student.referrals.*') ? 'bg-[#214b6e] text-white shadow-sm' : 'text-slate-200 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-[#1c9c8c] text-white">
+                            RF
+                        </div>
+                        <span>Referrals</span>
                     </a>
                 @endif
             </nav>

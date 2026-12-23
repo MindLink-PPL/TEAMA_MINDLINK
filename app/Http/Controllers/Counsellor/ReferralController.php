@@ -11,6 +11,21 @@ use Illuminate\Support\Facades\Auth;
 
 class ReferralController extends Controller
 {
+    public function index()
+    {
+        $students = User::whereHas('role', fn ($q) => $q->whereIn('slug', ['user', 'student']))
+            ->orWhere('role', 'student')
+            ->orderBy('name')
+            ->get();
+
+        $referrals = Referral::with(['student', 'professional'])
+            ->where('counsellor_id', Auth::id())
+            ->latest()
+            ->get();
+
+        return view('counsellor.referrals.index', compact('students', 'referrals'));
+    }
+
     public function create(User $student)
     {
         $professionals = ExternalProfessional::orderBy('name')->get();
