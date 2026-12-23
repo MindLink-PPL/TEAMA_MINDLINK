@@ -20,6 +20,7 @@ use App\Http\Controllers\QuestionnaireController;
 use App\Http\Controllers\StudentFeedbackController;
 use App\Http\Controllers\Api\ArticleApiController;
 use App\Http\Controllers\Counsellor\ReferralController as CounsellorReferralController;
+use App\Http\Controllers\Student\ReferralController as StudentReferralController;
 use Illuminate\Support\Facades\Route;
 
 // Landing Page
@@ -140,6 +141,8 @@ Route::middleware(['auth', 'role:student'])->prefix('student')->name('student.')
     Route::get('/feedback', [StudentFeedbackController::class, 'index'])->name('feedback.index');
     Route::get('/feedback/{followUp}', [StudentFeedbackController::class, 'show'])->name('feedback.show');
     Route::patch('/feedback/{followUp}/review', [StudentFeedbackController::class, 'markReviewed'])->name('feedback.review');
+    // Student Referral View (FR-15 / PBI #40)
+    Route::get('/referrals', [StudentReferralController::class, 'index'])->name('student.referrals.index');
 });
 
 // Student Appointment Scheduling APIs
