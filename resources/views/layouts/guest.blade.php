@@ -12,9 +12,15 @@
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
+        <x-theme-init />
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased h-full bg-[#f4f7fa] text-slate-800">
+        <div class="fixed top-4 right-4 z-40 flex items-center gap-2">
+            <x-text-size-control />
+            <x-tts-control />
+            <x-theme-toggle />
+        </div>
         <div class="min-h-screen flex flex-col justify-center items-center py-12 px-4 sm:px-6">
             <!-- Brand Logo -->
             <div class="mb-6 text-center">

@@ -7,6 +7,7 @@
     <title>Counselling Request - MindLink</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
+    <x-theme-init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="font-sans antialiased h-full bg-[#f4f7fa] text-slate-800">
@@ -35,6 +36,10 @@
                 </div>
 
                 <div class="flex items-center gap-3">
+                    <x-text-size-control />
+                    <x-tts-control />
+                    <x-theme-toggle />
+                    <x-notification-dropdown />
                     <span class="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-white text-slate-600 shadow-2xs">
                         {{ Auth::user()?->portal_name ?? 'Student portal' }}
                     </span>
