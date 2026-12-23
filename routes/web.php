@@ -21,6 +21,7 @@ use App\Http\Controllers\StudentFeedbackController;
 use App\Http\Controllers\Api\ArticleApiController;
 use App\Http\Controllers\Counsellor\ReferralController as CounsellorReferralController;
 use App\Http\Controllers\Student\ReferralController as StudentReferralController;
+use App\Http\Controllers\Admin\ExternalProfessionalController;
 use Illuminate\Support\Facades\Route;
 
 // Landing Page
@@ -202,5 +203,10 @@ Route::middleware(['auth', 'role:admin'])->prefix('admin/forum')->name('admin.fo
     Route::patch('/comments/{comment}/moderate', [AdminForumModerationController::class, 'moderateComment'])->name('comments.moderate');
     Route::patch('/reports/{report}/dismiss', [AdminForumModerationController::class, 'dismissReport'])->name('reports.dismiss');
 });
+
+// External Professional Directory (FR-15 / PBI #41)
+    Route::get('/professionals', [ExternalProfessionalController::class, 'index'])->name('professionals.index');
+    Route::post('/professionals', [ExternalProfessionalController::class, 'store'])->name('professionals.store');
+    Route::put('/professionals/{professional}', [ExternalProfessionalController::class, 'update'])->name('professionals.update');
 
 require __DIR__.'/auth.php';
