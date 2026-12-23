@@ -364,5 +364,14 @@ class DatabaseSeeder extends Seeder
                 'submitted_label' => 'Follow-up requested by student',
             ]
         );
+        foreach (['mental health', 'stress', 'sleep'] as $keyword) {
+        try {
+            Artisan::call('articles:import', ['keyword' => $keyword]);
+        } catch (\Throwable $e) {
+            // Skip gracefully if the machine is offline during seeding
+            $this->command?->warn("Skipped article import for '{$keyword}': {$e->getMessage()}");
+        }
     }
+    }
+
 }
