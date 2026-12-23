@@ -1,20 +1,23 @@
-<?php
+protected $fillable = [
+    'category_id',
+    'title',
+    'content',
+    'source',
+    'status',
+    'author_id',
+    'published_at',
+];
 
-namespace App\Models;
+protected $casts = [
+    'published_at' => 'datetime',
+];
 
-use Illuminate\Database\Eloquent\Model;
-
-class Article extends Model
+public function category()
 {
-    protected $fillable = ['category_id', 'title', 'content', 'source'];
+    return $this->belongsTo(ArticleCategory::class, 'category_id');
+}
 
-    public function category()
-    {
-        return $this->belongsTo(ArticleCategory::class, 'category_id');
-    }
-    public function savedByUsers()
-    {
-        return $this->belongsToMany(User::class, 'saved_articles', 'article_id', 'user_id')
-                    ->withPivot('saved_at');
-    }
+public function author()
+{
+    return $this->belongsTo(User::class, 'author_id');
 }
