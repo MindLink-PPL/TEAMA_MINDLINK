@@ -114,6 +114,46 @@
                         <span>Reports & Consents</span>
                     </a>
 
+                    <a
+                        href="{{ route('admin.forum.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('admin.forum.*') ? 'bg-[#1b3d66] text-white shadow-sm' : 'text-slate-300 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold {{ request()->routeIs('admin.forum.*') ? 'bg-[#14b8a6] text-white' : 'bg-[#1c4068] text-teal-300' }}">
+                            F
+                        </div>
+                        <span>Forum Moderation</span>
+                    </a>
+
+                    <a
+                        href="{{ route('admin.activity.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('admin.activity.*') ? 'bg-[#1b3d66] text-white shadow-sm' : 'text-slate-300 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold {{ request()->routeIs('admin.activity.*') ? 'bg-[#14b8a6] text-white' : 'bg-[#1c4068] text-teal-300' }}">
+                            A
+                        </div>
+                        <span>Activity Summary</span>
+                    </a>
+
+                    <a
+                        href="{{ route('admin.reports.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('admin.reports.*') ? 'bg-[#1b3d66] text-white shadow-sm' : 'text-slate-300 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold {{ request()->routeIs('admin.reports.*') ? 'bg-[#14b8a6] text-white' : 'bg-[#1c4068] text-teal-300' }}">
+                            P
+                        </div>
+                        <span>Export Reports</span>
+                    </a>
+
+                    <a
+                        href="{{ route('admin.audit-logs.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('admin.audit-logs.*') ? 'bg-[#1b3d66] text-white shadow-sm' : 'text-slate-300 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold {{ request()->routeIs('admin.audit-logs.*') ? 'bg-[#14b8a6] text-white' : 'bg-[#1c4068] text-teal-300' }}">
+                            L
+                        </div>
+                        <span>Audit Logs</span>
+                    </a>
+
                 @elseif ($isCounsellor)
                     <!-- Counsellor Navigation (Matching PG-05) -->
                     <a
@@ -156,6 +196,16 @@
                         <span>Records</span>
                     </a>
 
+                    <a
+                        href="{{ route('counsellor.follow-ups.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('counsellor.follow-ups.*') ? 'bg-[#214b6e] text-white shadow-sm' : 'text-slate-200 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-[#1c9c8c] text-white">
+                            F
+                        </div>
+                        <span>Follow-ups</span>
+                    </a>
+
                 @else
                     <!-- Student Navigation (Unified Portal: PG-01 / PG-02 / PG-03 / PG-04) -->
                     <a
@@ -196,6 +246,26 @@
                             C
                         </div>
                         <span>Counselling</span>
+                    </a>
+
+                    <a
+                        href="{{ route('student.feedback.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('student.feedback.*') ? 'bg-[#214b6e] text-white shadow-sm' : 'text-slate-200 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-[#1c9c8c] text-white">
+                            FB
+                        </div>
+                        <span>Feedback</span>
+                    </a>
+
+                    <a
+                        href="{{ route('forum.index') }}"
+                        class="flex items-center gap-3.5 px-3.5 py-2.5 rounded-xl text-sm font-medium transition {{ request()->routeIs('forum.*') ? 'bg-[#214b6e] text-white shadow-sm' : 'text-slate-200 hover:bg-[#153457] hover:text-white' }}"
+                    >
+                        <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold bg-[#1c9c8c] text-white">
+                            F
+                        </div>
+                        <span>Forum</span>
                     </a>
                 @endif
             </nav>

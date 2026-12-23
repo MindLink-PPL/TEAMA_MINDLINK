@@ -12,7 +12,6 @@
         <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
 
         <!-- Scripts -->
-        <x-theme-init />
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     </head>
     <body class="font-sans antialiased h-full bg-[#f4f7fa] text-slate-800">
@@ -135,6 +134,15 @@
     </div>
 </header>
 
+                    </div>
+
+                    <!-- Right Portal Pill (Matching Figma: "Admin portal", "Counsellor portal", "Student portal") -->
+                    <div class="flex items-center gap-3">
+                        <span class="inline-flex items-center px-3.5 py-1 rounded-full text-xs font-semibold border border-slate-200 bg-white text-slate-600 shadow-2xs">
+                            {{ Auth::user()?->portal_name ?? 'Student portal' }}
+                        </span>
+                    </div>
+                </header>
 
                 <!-- Page Content -->
                 <main class="flex-1 w-full min-w-0 p-6 sm:p-8">

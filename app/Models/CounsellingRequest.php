@@ -15,6 +15,8 @@ class CounsellingRequest extends Model
 
     protected $appends = [
         'request_id',
+        'is_urgent_flagged',
+        'severity_label',
     ];
 
     protected $fillable = [
@@ -41,6 +43,10 @@ class CounsellingRequest extends Model
         'session_mode',
         'status',
         'priority',
+        'severity_level',
+        'urgency_flag',
+        'flag_reason',
+        'student_urgency',
         'submitted_label',
         'counsellor_notes',
     ];
@@ -51,6 +57,7 @@ class CounsellingRequest extends Model
             'consent_accepted_at' => 'datetime',
             'student_notified_at' => 'datetime',
             'follow_up_due' => 'boolean',
+            'urgency_flag' => 'boolean',
         ];
     }
 
@@ -126,5 +133,48 @@ class CounsellingRequest extends Model
         }
 
         return 'ST-' . (180 + ($this->user_id ?? $this->id));
+    }
+
+    /**
+     * Determine whether this request is flagged for immediate support / urgent review.
+     */
+    public function getIsUrgentFlaggedAttribute(): bool
+    {
+        return (bool) $this->urgency_flag
+            || in_array($this->severity_level, ['critical', 'high'], true)
+            || $this->priority === 'High priority';
+    }
+
+    /**
+     * Human-readable severity label for student and counsellor UIs.
+     */
+    public function getSeverityLabelAttribute(): string
+    {
+        return match ($this->severity_level) {
+            'critical' => 'Critical • Immediate Support',
+            'high' => 'High Urgency • Priority Flag',
+            'moderate' => 'Moderate Concern',
+            default => $this->priority === 'High priority'
+                ? 'High Urgency • Priority Flag'
+                : 'Standard',
+        };
+    }
+
+    /**
+     * Numeric sort rank so critical/high-urgency requests appear first.
+     */
+    public function severityRank(): int
+    {
+        if ($this->severity_level === 'critical') {
+            return 1;
+        }
+        if ($this->severity_level === 'high' || $this->is_urgent_flagged) {
+            return 2;
+        }
+        if ($this->severity_level === 'moderate') {
+            return 3;
+        }
+
+        return 4;
     }
 }

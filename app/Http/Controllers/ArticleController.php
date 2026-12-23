@@ -20,7 +20,7 @@ class ArticleController extends Controller
     public function index(Request $request)
     {
         $categories = ArticleCategory::all();
-        $query = Article::with('category')->latest();
+        $query = Article::with('category')->where('status', 'published')->latest();
 
         if ($request->filled('search')) {
             $search = $request->input('search');

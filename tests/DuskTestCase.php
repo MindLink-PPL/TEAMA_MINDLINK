@@ -427,16 +427,32 @@ abstract class DuskTestCase extends BaseTestCase
             '--disable-smooth-scrolling',
             '--no-sandbox',
             '--disable-gpu',
+            '--disable-dev-shm-usage',
+            '--disable-component-update',
+            '--disable-background-networking',
+            '--disable-save-password-bubble',
+            '--password-store=basic',
+            '--disable-features=PasswordLeakDetection,PasswordManagerOnboarding,AutofillServerCommunication,OptimizationGuideModelDownloading,OptimizationHintsFetching',
+            '--remote-allow-origins=*',
         ])->unless($this->hasHeadlessDisabled(), function (Collection $items) {
             return $items->merge([
                 '--headless=new',
             ]);
         })->all();
 
+        $browserPrefs = [
+            'credentials_enable_service' => false,
+            'profile.password_manager_enabled' => false,
+            'profile.password_manager_leak_detection' => false,
+            'autofill.profile_enabled' => false,
+        ];
+
         $driverUrl = $_ENV['DUSK_DRIVER_URL'] ?? env('DUSK_DRIVER_URL') ?? ('http://127.0.0.1:' . static::$chromeDriverPort);
 
-        $createEdgeDriver = function () use ($arguments, $driverUrl): RemoteWebDriver {
-            $edgeOptions = (new ChromeOptions)->addArguments($arguments);
+        $createEdgeDriver = function () use ($arguments, $browserPrefs, $driverUrl): RemoteWebDriver {
+            $edgeOptions = (new ChromeOptions)
+                ->addArguments($arguments)
+                ->setExperimentalOption('prefs', $browserPrefs);
 
             $edgeBinary = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
             $edgeBinary64 = 'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe';
@@ -456,8 +472,10 @@ abstract class DuskTestCase extends BaseTestCase
             );
         };
 
-        $createChromeDriver = function () use ($arguments, $driverUrl): RemoteWebDriver {
-            $chromeOptions = (new ChromeOptions)->addArguments($arguments);
+        $createChromeDriver = function () use ($arguments, $browserPrefs, $driverUrl): RemoteWebDriver {
+            $chromeOptions = (new ChromeOptions)
+                ->addArguments($arguments)
+                ->setExperimentalOption('prefs', $browserPrefs);
 
             return RemoteWebDriver::create(
                 $driverUrl,
@@ -468,18 +486,34 @@ abstract class DuskTestCase extends BaseTestCase
             );
         };
 
+        $explicitBrowser = strtolower((string) env('DUSK_BROWSER', ''));
+        if ($explicitBrowser === 'chrome') {
+            return $createChromeDriver();
+        }
+        if ($explicitBrowser === 'edge') {
+            return $createEdgeDriver();
+        }
+
         if (static::isEdgeDriverBinary()) {
             try {
                 return $createEdgeDriver();
-            } catch (Throwable) {
-                return $createChromeDriver();
+            } catch (Throwable $primaryException) {
+                try {
+                    return $createChromeDriver();
+                } catch (Throwable) {
+                    throw $primaryException;
+                }
             }
         }
 
         try {
             return $createChromeDriver();
-        } catch (Throwable) {
-            return $createEdgeDriver();
+        } catch (Throwable $primaryException) {
+            try {
+                return $createEdgeDriver();
+            } catch (Throwable) {
+                throw $primaryException;
+            }
         }
     }
 

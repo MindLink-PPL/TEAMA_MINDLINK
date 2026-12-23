@@ -253,6 +253,7 @@ class DatabaseSeeder extends Seeder
             QuizSeeder::class,
             CounsellorSeeder::class,
             ArticleSeeder::class,
+            ForumSeeder::class,
         ]);
 
         // 6. Seed Counselling Requests matching PG-01 & PG-05
@@ -304,6 +305,10 @@ class DatabaseSeeder extends Seeder
                 'appointment_mode' => 'In person',
                 'status' => 'Confirmed',
                 'priority' => 'High priority',
+                'severity_level' => 'high',
+                'urgency_flag' => true,
+                'flag_reason' => 'High urgency flag: persistent anxious thoughts affecting sleep and attendance.',
+                'student_urgency' => 'urgent',
                 'submitted_label' => 'Persistent anxiety • submitted 09:12',
             ]
         );
@@ -359,5 +364,14 @@ class DatabaseSeeder extends Seeder
                 'submitted_label' => 'Follow-up requested by student',
             ]
         );
+        foreach (['mental health', 'stress', 'sleep'] as $keyword) {
+        try {
+            Artisan::call('articles:import', ['keyword' => $keyword]);
+        } catch (\Throwable $e) {
+            // Skip gracefully if the machine is offline during seeding
+            $this->command?->warn("Skipped article import for '{$keyword}': {$e->getMessage()}");
+        }
     }
+    }
+
 }

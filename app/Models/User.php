@@ -59,43 +59,73 @@ class User extends Authenticatable
      */
     protected static function booted(): void
     {
-        static::saving(function (User $user) {
-            if (! Schema::hasTable('roles')) {
-                return;
-            }
+        static::saving(fn (User $user) => $user->syncRoleAttributes());
+    }
 
-            // If role_id was explicitly set/changed, sync the string 'role' column
-            if ($user->isDirty('role_id') && ! empty($user->role_id)) {
-                $roleModel = Role::find($user->role_id);
-                if ($roleModel) {
-                    $user->attributes['role'] = $roleModel->slug === 'user' ? 'student' : $roleModel->slug;
-                }
-            }
-            // If 'role' string was set (e.g. 'student', 'counsellor', 'admin') and role_id is empty, sync role_id
-            elseif (! empty($user->attributes['role']) && empty($user->role_id)) {
-                $rawRole = $user->attributes['role'];
-                $slugCandidates = $rawRole === 'student' ? ['user', 'student'] : [$rawRole];
+    /**
+     * Synchronize the 'role' string column and 'role_id' foreign key when saving.
+     */
+    protected function syncRoleAttributes(): void
+    {
+        if (! Schema::hasTable('roles')) {
+            return;
+        }
 
-                $roleModel = Role::whereIn('slug', $slugCandidates)->first();
-                if (! $roleModel) {
-                    $defaultSlug = $rawRole === 'student' ? 'user' : $rawRole;
-                    $roleModel = Role::firstOrCreate(
-                        ['slug' => $defaultSlug],
-                        ['name' => ucfirst($rawRole)]
-                    );
-                }
+        if ($this->isDirty('role_id') && ! empty($this->role_id)) {
+            $this->syncRoleStringFromId();
 
-                $user->role_id = $roleModel->id;
-            }
-            // Default new users without role/role_id to Student
-            elseif (empty($user->role_id) && empty($user->attributes['role'])) {
-                $user->attributes['role'] = 'student';
-                $roleModel = Role::whereIn('slug', ['user', 'student'])->first();
-                if ($roleModel) {
-                    $user->role_id = $roleModel->id;
-                }
-            }
-        });
+            return;
+        }
+
+        if (! empty($this->attributes['role']) && empty($this->role_id)) {
+            $this->syncRoleIdFromString($this->attributes['role']);
+
+            return;
+        }
+
+        if (empty($this->role_id) && empty($this->attributes['role'])) {
+            $this->assignDefaultStudentRole();
+        }
+    }
+
+    /**
+     * Update the 'role' string attribute from the assigned role_id.
+     */
+    protected function syncRoleStringFromId(): void
+    {
+        $roleModel = Role::find($this->role_id);
+        if (! $roleModel) {
+            return;
+        }
+
+        $this->attributes['role'] = $roleModel->slug === 'user' ? 'student' : $roleModel->slug;
+    }
+
+    /**
+     * Resolve or create the matching Role record from a raw role string.
+     */
+    protected function syncRoleIdFromString(string $rawRole): void
+    {
+        $slugCandidates = $rawRole === 'student' ? ['user', 'student'] : [$rawRole];
+        $defaultSlug = $rawRole === 'student' ? 'user' : $rawRole;
+
+        $roleModel = Role::whereIn('slug', $slugCandidates)->first()
+            ?? Role::firstOrCreate(['slug' => $defaultSlug], ['name' => ucfirst($rawRole)]);
+
+        $this->role_id = $roleModel->id;
+    }
+
+    /**
+     * Default newly created users without a role or role_id to the Student role.
+     */
+    protected function assignDefaultStudentRole(): void
+    {
+        $this->attributes['role'] = 'student';
+        $roleModel = Role::whereIn('slug', ['user', 'student'])->first();
+
+        if ($roleModel) {
+            $this->role_id = $roleModel->id;
+        }
     }
 
     /**
@@ -104,26 +134,22 @@ class User extends Authenticatable
      */
     public function getAttribute($key)
     {
-        if ($key === 'role') {
-            if ($this->relationLoaded('role')) {
-                return $this->getRelationValue('role');
-            }
-
-            if (! empty($this->attributes['role_id'])) {
-                return $this->getRelationValue('role');
-            }
-
-            if (! empty($this->attributes['role']) && Schema::hasTable('roles')) {
-                $raw = $this->attributes['role'];
-                $slugs = $raw === 'student' ? ['user', 'student'] : [$raw];
-
-                return Role::whereIn('slug', $slugs)->first();
-            }
-
-            return null;
+        if ($key !== 'role') {
+            return parent::getAttribute($key);
         }
 
-        return parent::getAttribute($key);
+        if ($this->relationLoaded('role') || ! empty($this->attributes['role_id'])) {
+            return $this->getRelationValue('role');
+        }
+
+        if (! empty($this->attributes['role']) && Schema::hasTable('roles')) {
+            $raw = $this->attributes['role'];
+            $slugs = $raw === 'student' ? ['user', 'student'] : [$raw];
+
+            return Role::whereIn('slug', $slugs)->first();
+        }
+
+        return null;
     }
 
     /**
@@ -172,24 +198,38 @@ class User extends Authenticatable
      */
     public function hasRole(string|array $roles): bool
     {
-        $roles = is_array($roles) ? $roles : [$roles];
-        $roleModel = $this->role;
-        $userSlug = $roleModel ? $roleModel->slug : ($this->attributes['role'] ?? null);
+        $roles = (array) $roles;
+        $userSlug = $this->role?->slug ?? ($this->attributes['role'] ?? null);
 
         if (! $userSlug) {
             return false;
         }
 
         foreach ($roles as $role) {
-            if ($userSlug === $role) {
+            if ($this->roleSlugMatches($userSlug, $role)) {
                 return true;
             }
+        }
 
-            if (in_array($role, ['student', 'user'], true) && in_array($userSlug, ['student', 'user'], true)) {
-                return true;
-            }
+        return false;
+    }
 
-            if (in_array($role, ['counsellor', 'manager'], true) && in_array($userSlug, ['counsellor', 'manager'], true)) {
+    /**
+     * Match a user's role slug against a target role, including equivalent aliases.
+     */
+    private function roleSlugMatches(string $userSlug, string $targetRole): bool
+    {
+        if ($userSlug === $targetRole) {
+            return true;
+        }
+
+        $aliases = [
+            ['student', 'user'],
+            ['counsellor', 'manager'],
+        ];
+
+        foreach ($aliases as $group) {
+            if (in_array($targetRole, $group, true) && in_array($userSlug, $group, true)) {
                 return true;
             }
         }
@@ -259,5 +299,31 @@ class User extends Authenticatable
     public function getPermissionsAttribute(): Collection
     {
         return $this->role ? $this->role->permissions : new Collection();
+    }
+
+    public function forumPosts(): HasMany
+    {
+        return $this->hasMany(Forum_Post::class, 'user_id');
+    }
+
+    public function savedForumPosts(): BelongsToMany
+    {
+        return $this->belongsToMany(Forum_Post::class, 'forum_saved_posts', 'user_id', 'post_id')
+            ->withPivot('saved_at');
+    }
+
+    public function forumComments(): HasMany
+    {
+        return $this->hasMany(Forum_Comment::class, 'user_id');
+    }
+
+    public function forumReports(): HasMany
+    {
+        return $this->hasMany(Forum_Report::class, 'reporter_id');
+    }
+
+    public function forumModerationLogs(): HasMany
+    {
+        return $this->hasMany(Forum_Moderation_Log::class, 'admin_id');
     }
 }

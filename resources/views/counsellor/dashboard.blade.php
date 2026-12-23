@@ -7,7 +7,6 @@
     <title>Counsellor Dashboard - MindLink</title>
     <link rel="preconnect" href="https://fonts.bunny.net">
     <link href="https://fonts.bunny.net/css?family=figtree:400,500,600,700,800&display=swap" rel="stylesheet" />
-    <x-theme-init />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="font-sans antialiased h-full bg-[#f4f7fa] text-slate-800">
@@ -83,6 +82,13 @@
                                 </form>
                             </div>
                         @endif
+                    @if(($urgentPendingCount ?? 0) > 0)
+                        <div class="bg-rose-50 text-rose-700 border border-rose-200 px-3.5 py-1.5 rounded-full text-xs font-bold shadow-2xs">
+                            Urgent Flags: {{ $urgentPendingCount }}
+                        </div>
+                    @endif
+                    <div class="bg-[#e6f5f0] text-[#1c9c8c] border border-[#cdece2] px-4 py-1.5 rounded-full text-xs font-semibold shadow-2xs">
+                        Total Requests: {{ $requests->count() }}
                     </div>
                 @empty
                     <div class="px-5 py-10 text-center">
@@ -173,13 +179,36 @@
 
                 {{-- YOUR FEATURE: STUDENT COUNSELLING REQUESTS & REVIEW TABLE --}}
                 <div class="space-y-4">
-                    <div class="flex justify-between items-center">
+                    @if(($urgentPendingCount ?? 0) > 0)
+                        <div class="bg-rose-50 border border-rose-200 rounded-2xl px-5 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-2xs">
+                            <div class="flex items-start gap-3">
+                                <span class="inline-flex items-center justify-center w-8 h-8 rounded-xl bg-rose-100 text-rose-700 font-bold text-sm shrink-0">!</span>
+                                <div>
+                                    <p class="text-sm font-bold text-rose-900">
+                                        {{ $urgentPendingCount }} {{ $urgentPendingCount === 1 ? 'request' : 'requests' }} flagged for immediate support &amp; help
+                                    </p>
+                                    <p class="text-xs text-rose-700 mt-0.5">
+                                        Flagged requests are prioritized at the top of your queue so you can review urgent student concerns first.
+                                    </p>
+                                </div>
+                            </div>
+                            <button type="button"
+                                @click="filterStatus = 'Urgent Flagged'"
+                                class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold transition cursor-pointer shrink-0">
+                                View Flagged Requests
+                            </button>
+                        </div>
+                    @endif
+
+                    <div class="flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3">
                         <h3 class="text-lg font-bold text-slate-900">Student Counselling Requests</h3>
                         <div class="flex flex-wrap items-center gap-2">
-                            <template x-for="tab in ['All', 'Under Review', 'Approved', 'Declined']">
+                            <template x-for="tab in ['All', 'Urgent Flagged', 'Under Review', 'Approved', 'Declined']">
                                 <button type="button"
                                     @click="filterStatus = tab"
-                                    :class="filterStatus === tab ? 'bg-slate-900 text-white shadow-sm' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'"
+                                    :class="filterStatus === tab
+                                        ? (tab === 'Urgent Flagged' ? 'bg-rose-600 text-white shadow-sm' : 'bg-slate-900 text-white shadow-sm')
+                                        : (tab === 'Urgent Flagged' ? 'bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50')"
                                     class="px-4 py-2 rounded-xl text-xs font-semibold transition cursor-pointer"
                                     x-text="tab">
                                 </button>
@@ -202,6 +231,7 @@
                                             <th class="p-4"># ID</th>
                                             <th class="p-4">Counsellor</th>
                                             <th class="p-4">Concern Summary</th>
+                                            <th class="p-4">Urgency Flag</th>
                                             <th class="p-4">Schedule</th>
                                             <th class="p-4">Status</th>
                                             <th class="p-4 text-right">Action</th>
@@ -209,7 +239,19 @@
                                     </thead>
                                     <tbody class="divide-y divide-slate-100 text-sm text-slate-700">
                                         @foreach($requests as $req)
-                                            <tr x-show="filterStatus === 'All' || filterStatus === '{{ $req->status ?? 'Under Review' }}'" class="hover:bg-slate-50/60 transition">
+                                            @php
+                                                $isUrgent = $req->is_urgent_flagged;
+                                                $severityBadge = match ($req->severity_level) {
+                                                    'critical' => 'bg-rose-100 text-rose-800 border-rose-300',
+                                                    'high' => 'bg-orange-50 text-orange-800 border-orange-200',
+                                                    'moderate' => 'bg-amber-50 text-amber-800 border-amber-200',
+                                                    default => $isUrgent
+                                                        ? 'bg-orange-50 text-orange-800 border-orange-200'
+                                                        : 'bg-slate-100 text-slate-600 border-slate-200',
+                                                };
+                                            @endphp
+                                            <tr x-show="filterStatus === 'All' || (filterStatus === 'Urgent Flagged' && {{ $isUrgent ? 'true' : 'false' }}) || filterStatus === '{{ $req->status ?? 'Under Review' }}'"
+                                                class="transition {{ $isUrgent && !in_array($req->status, ['Approved', 'Declined', 'Completed', 'Completed & Notified'], true) ? 'bg-rose-50/40 hover:bg-rose-50/70 border-l-4 border-l-rose-500' : 'hover:bg-slate-50/60' }}">
                                                 <td class="p-4 font-bold text-slate-900">#{{ $req->request_id }}</td>
                                                 <td class="p-4 font-semibold text-teal-700">{{ $req->counsellor_name }}</td>
                                                 <td class="p-4 max-w-xs">
@@ -217,9 +259,20 @@
                                                     @if($req->goals)
                                                         <p class="text-xs text-slate-500 truncate">Goals: {{ $req->goals }}</p>
                                                     @endif
+                                                    @if($req->flag_reason)
+                                                        <p class="text-[11px] {{ $isUrgent ? 'text-rose-700 font-semibold' : 'text-amber-700' }} truncate mt-0.5">{{ $req->flag_reason }}</p>
+                                                    @endif
                                                     @if($req->counsellor_notes)
                                                         <p class="text-[11px] text-teal-700 truncate mt-0.5">Note: {{ $req->counsellor_notes }}</p>
                                                     @endif
+                                                </td>
+                                                <td class="p-4">
+                                                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold border {{ $severityBadge }}">
+                                                        @if($isUrgent)
+                                                            <span>&#9873;</span>
+                                                        @endif
+                                                        <span>{{ $req->severity_label }}</span>
+                                                    </span>
                                                 </td>
                                                 <td class="p-4 text-xs space-y-0.5">
                                                     <p class="font-semibold text-slate-800">{{ $req->appointment_date }} at {{ $req->appointment_time }}</p>
@@ -267,6 +320,16 @@
                 </div>
 
                 <div class="space-y-4 text-sm text-slate-700">
+                    <template x-if="selectedRequest?.is_urgent_flagged">
+                        <div class="bg-rose-50 border border-rose-200 rounded-2xl p-4 space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-extrabold uppercase tracking-wider text-rose-800">&#9873; Immediate Support Flag</span>
+                                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300" x-text="selectedRequest?.severity_label"></span>
+                            </div>
+                            <p class="text-xs text-rose-800 leading-relaxed" x-text="selectedRequest?.flag_reason || 'This concern has been flagged for immediate counsellor attention and support.'"></p>
+                        </div>
+                    </template>
+
                     <div class="bg-slate-50 border border-slate-200/80 rounded-2xl p-4 space-y-3">
                         <div>
                             <span class="text-xs font-bold uppercase text-slate-400 block">Full Concern Description</span>
@@ -289,6 +352,21 @@
                             <span class="text-slate-400 font-semibold uppercase block">Session Mode</span>
                             <span class="font-bold text-teal-700" x-text="selectedRequest?.appointment_mode"></span>
                         </div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">
+                            Condition Severity Level
+                        </label>
+                        <select
+                            x-model="severityLevel"
+                            :disabled="isFinalized()"
+                            class="w-full rounded-xl border border-slate-300 px-3 py-2 text-xs text-slate-800 bg-white focus:ring-2 focus:ring-teal-600 disabled:bg-slate-100 disabled:text-slate-500">
+                            <option value="normal">Standard</option>
+                            <option value="moderate">Moderate Concern</option>
+                            <option value="high">High Urgency • Priority Flag</option>
+                            <option value="critical">Critical • Immediate Support</option>
+                        </select>
                     </div>
 
                     <div>
@@ -323,6 +401,7 @@
                                     @method('PATCH')
                                     <input type="hidden" name="status" value="Declined">
                                     <input type="hidden" name="counsellor_notes" :value="notes">
+                                    <input type="hidden" name="severity_level" :value="severityLevel">
                                     <button type="button" @click="submitDecline()" class="px-4 py-2.5 rounded-xl border border-red-200 bg-red-50 text-red-700 hover:bg-red-100 text-xs font-bold transition cursor-pointer">
                                         Decline / Refer
                                     </button>
@@ -333,6 +412,7 @@
                                     @method('PATCH')
                                     <input type="hidden" name="status" value="Approved">
                                     <input type="hidden" name="counsellor_notes" :value="notes">
+                                    <input type="hidden" name="severity_level" :value="severityLevel">
                                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
                                         Approve & Confirm Session
                                     </button>
@@ -351,11 +431,13 @@
                 filterStatus: 'All',
                 selectedRequest: null,
                 notes: '',
+                severityLevel: 'normal',
                 modalError: '',
 
                 openModal(req) {
                     this.selectedRequest = req;
                     this.notes = req.counsellor_notes || '';
+                    this.severityLevel = req.severity_level || (req.is_urgent_flagged ? 'high' : 'normal');
                     this.modalError = '';
                 },
 
