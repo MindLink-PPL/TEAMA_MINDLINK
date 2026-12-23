@@ -20,6 +20,7 @@ use App\Http\Controllers\ForumController;
 use App\Http\Controllers\InformedConsentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\QuestionnaireController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\StudentFeedbackController;
 use App\Http\Controllers\Api\ArticleApiController;
 use App\Http\Controllers\Counsellor\ReferralController as CounsellorReferralController;
@@ -177,6 +178,12 @@ Route::middleware('auth')->group(function () {
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+// In-app Notifications
+Route::middleware('auth')->group(function () {
+    Route::post('/notifications/{notification}/read', [NotificationController::class, 'markAsRead'])
+        ->name('notifications.read');
 });
 
 // =========================================================================

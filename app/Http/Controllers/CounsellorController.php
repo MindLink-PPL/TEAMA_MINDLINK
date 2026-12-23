@@ -6,6 +6,7 @@ use App\Models\Appointment;
 use App\Models\Availability;
 use App\Models\CounsellingRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 
 class CounsellorController extends Controller
 {
@@ -46,7 +47,20 @@ class CounsellorController extends Controller
                 ->get()
             : collect();
 
-        return view('counsellor.dashboard', compact('requests', 'urgentPendingCount', 'appointments', 'availabilities'));
+            $notifications = auth()->user()
+    ->notifications()
+    ->latest()
+    ->take(5)
+    ->get();
+
+$unreadCount = auth()->user()
+    ->unreadNotifications()
+    ->count();
+        return view('counsellor.dashboard', compact('urgentPendingCount', 'requests',
+    'appointments',
+    'availabilities',
+    'notifications',
+    'unreadCount'));
     }
 
     public function updateStatus(Request $request, $id)
